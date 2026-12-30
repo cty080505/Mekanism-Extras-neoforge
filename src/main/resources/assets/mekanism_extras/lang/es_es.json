@@ -673,6 +673,10 @@
   "block.mekanism_extras.supreme_replicating_factory": "Supreme Replicating Factory",
   "block.mekanism_extras.cosmic_replicating_factory": "Cosmic Replicating Factory",
   "block.mekanism_extras.infinite_replicating_factory": "Infinite Replicating Factory",
+  "block.mekanism_extras.naquadah_uranium_fuel": "Combustible de naquadah uranio líquido",
+  "item.mekanism_extras.naquadah_uranium_fuel_bucket": "Cubo de combustible de naquadah uranio líquido",
+  "tag.item.c.buckets.naquadah_uranium_fuel": "Cubos de combustible de naquadah uranio",
+  "tag.fluid.c.naquadah_uranium_fuel": "Combustible de naquadah uranio",
 
   "container.mekanism_extras.absolute_oxidizing_factory": "Absolute Oxidizing Factory",
   "container.mekanism_extras.supreme_oxidizing_factory": "Supreme Oxidizing Factory",

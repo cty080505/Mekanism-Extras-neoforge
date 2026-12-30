@@ -675,6 +675,10 @@
   "block.mekanism_extras.supreme_replicating_factory": "至尊复制工厂",
   "block.mekanism_extras.cosmic_replicating_factory": "寰宇支配复制工厂",
   "block.mekanism_extras.infinite_replicating_factory": "悖论无限复制工厂",
+  "block.mekanism_extras.naquadah_uranium_fuel": "液态硅岩铀燃料",
+  "item.mekanism_extras.naquadah_uranium_fuel_bucket": "液态硅岩铀燃料桶",
+  "tag.item.c.buckets.naquadah_uranium_fuel": "液态硅岩铀燃料桶",
+  "tag.fluid.c.naquadah_uranium_fuel": "硅岩铀燃料",
 
   "container.mekanism_extras.absolute_oxidizing_factory": "绝对氧化工厂",
   "container.mekanism_extras.supreme_oxidizing_factory": "至尊氧化工厂",

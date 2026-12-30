@@ -1,0 +1,5 @@
+{
+  "parent": "neoforge:item/bucket",
+  "fluid": "mekanism_extras:naquadah_uranium_fuel",
+  "loader": "neoforge:fluid_container"
+}
