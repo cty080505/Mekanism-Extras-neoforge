@@ -304,6 +304,13 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     }
 
     private void injectFuel() {
+        //Don't inject the rich fuel mixture while the tank holds a different fuel that was loaded in from the outside.
+        //The tank only accepts one chemical at a time, so the insert below would fail after the rich fuels were
+        //already consumed.
+        ChemicalStack currentFuel = fuelTank.getStack();
+        if (!currentFuel.isEmpty() && !currentFuel.is(ExtraChemicals.NAQUADAH_URANIUM_FUEL.get())) {
+            return;
+        }
         long amountNeeded = fuelTank.getNeeded();
         long amountAvailable = 2 * Math.min(naquadahTank.getStored(), uraniumTank.getStored());
         long amountToInject = Math.min(amountNeeded, Math.min(amountAvailable, injectionRate));

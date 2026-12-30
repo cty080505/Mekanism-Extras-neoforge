@@ -131,6 +131,9 @@ public final class ExtraReactorSettings {
      * 查询某一种燃料最终生效的单独倍率。
      * <p>
      * 优先级：{@link #setFuelEnergy} 的显式设置 &gt; {@link #registerFuel} 注册时给的值 &gt; 1.0。
+     * <p>
+     * 这是该化学品自己的绝对倍率，与其它燃料无关；最终能量还要再乘全局倍率，
+     * 见 {@link #getEffectiveEnergy(String)}。
      */
     public static double getFuelEnergy(String chemicalId) {
         return resolveFuelEnergy(chemicalId);
@@ -148,8 +151,15 @@ public final class ExtraReactorSettings {
     /**
      * 注册一种新的反应堆燃料。
      * <p>
-     * 注册后该化学品可以直接放进反应堆的燃料罐并被燃烧，{@code energy} 是它相对于
-     * {@code mekanism_extras:naquadah_uranium_fuel} 的能量倍率（1.0 = 一样）。
+     * 注册后该化学品可以直接放进反应堆的燃料罐并被燃烧。
+     * <p>
+     * {@code energy} 是<b>绝对</b>倍率：它乘的是配置项 {@code energyPerReactorFuel}
+     * （每 mB 燃料的基础能量），再乘全局倍率。它<b>不</b>是相对于某个参照燃料的百分比，
+     * 所以各燃料之间互不影响 —— 把内置的
+     * {@code mekanism_extras:naquadah_uranium_fuel} 设成 0 并不会改变这里注册的值。
+     * <p>
+     * 举例：配置里 {@code energyPerReactorFuel} 是 10000000 时，
+     * {@code registerFuel("kubejs:my_fuel", 2.0)} 表示每 mB 提供 20000000 的基础能量。
      *
      * @param chemicalId 化学品 id，例如 {@code mekanism:uranium_oxide}
      * @param energy      能量倍率，必须大于 0
