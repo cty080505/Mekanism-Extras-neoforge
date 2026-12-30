@@ -5,11 +5,13 @@ import com.jerry.genextras.common.item.ItemNaquadahHohlraum;
 import com.jerry.genextras.common.registries.GenExtraChemicals;
 import com.jerry.genextras.common.tile.naquadah.TileEntityNaquadahReactorCasing;
 import com.jerry.genextras.common.tile.naquadah.TileEntityNaquadahReactorPort;
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.mekextras.common.registries.ExtraChemicals;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import mekanism.api.Action;
 import mekanism.api.AutomationType;
 import mekanism.api.SerializationConstants;
+import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.chemical.IChemicalHandler;
 import mekanism.api.chemical.IChemicalTank;
 import mekanism.api.energy.IEnergyContainer;
@@ -144,9 +146,9 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         chemicalTanks.add(uraniumTank = VariableCapacityChemicalTank.input(this, GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity,
                 chemical -> chemical.is(GeneratorExtraTags.Chemicals.RICH_URANIUM_FUEL), this));
         chemicalTanks.add(fuelTank = VariableCapacityChemicalTank.input(this, GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity,
-                chemical -> chemical.is(GeneratorExtraTags.Chemicals.NAQUADAH_URANIUM_FUEL), createSaveAndComparator()));
-        chemicalTanks.add(steamTank = VariableCapacityChemicalTank.output(this, this::getMaxSteam, chemical -> chemical.is(GenExtraChemicals.POLONIUM_CONTAINING_STEAM), this));
-        fluidTanks.add(waterTank = VariableCapacityFluidTank.input(this, this::getMaxWater, fluid -> fluid.is(FluidTags.WATER), this));
+                ExtraReactorSettings::isFuel, createSaveAndComparator()));
+        chemicalTanks.add(steamTank = VariableCapacityChemicalTank.output(this, this::getMaxSteam, ExtraReactorSettings::isCoolantOutput, this));
+        fluidTanks.add(waterTank = VariableCapacityFluidTank.input(this, this::getMaxWater, ExtraReactorSettings::isCoolant, this));
         energyContainers.add(energyContainer = VariableCapacityEnergyContainer.output(GeneratorsExtraConfig.extraGenerators.reactorEnergyCapacity, this));
         heatCapacitors.add(heatCapacitor = VariableHeatCapacitor.create(caseHeatCapacity, NaquadahReactorMultiblockData::getInverseConductionCoefficient,
                 () -> inverseInsulation, () -> biomeAmbientTemp, this));
@@ -312,12 +314,24 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         fuelTank.insert(ExtraChemicals.NAQUADAH_URANIUM_FUEL.asStack(amountToInject), Action.EXECUTE, AutomationType.INTERNAL);
     }
 
-    private long burnFuel() {
-        long fuelBurned = MathUtils.clampToLong(Mth.clamp((lastPlasmaTemperature - burnTemperature) * burnRatio, 0, fuelTank.getStored()));
-        MekanismUtils.logMismatchedStackSize(fuelTank.shrinkStack(fuelBurned, Action.EXECUTE), fuelBurned);
-        setPlasmaTemp(getPlasmaTemp() + (MathUtils.multiplyClamped(GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get(), fuelBurned) / (double) plasmaHeatCapacity));
-        return fuelBurned;
-    }
+   private long burnFuel() {
+      long fuelBurned = MathUtils.clampToLong(Mth.clamp((lastPlasmaTemperature - burnTemperature) * burnRatio, 0, fuelTank.getStored()));
+      MekanismUtils.logMismatchedStackSize(fuelTank.shrinkStack(fuelBurned, Action.EXECUTE), fuelBurned);
+      setPlasmaTemp(getPlasmaTemp() + (getEffectiveEnergyPerFuel() * fuelBurned / (double) plasmaHeatCapacity));
+      return fuelBurned;
+   }
+
+   /**
+    * 当前每 mB 燃料实际提供的能量。基础值来自配置，乘上脚本设定的全局倍率与该燃料自身的倍率。
+    */
+   private double getEffectiveEnergyPerFuel() {
+      double base = GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get();
+      ChemicalStack fuel = fuelTank.getStack();
+      if (!fuel.isEmpty()) {
+         base *= ExtraReactorSettings.getFuelEnergyMultiplier(fuel.getChemical());
+      }
+      return base * ExtraReactorSettings.getEnergyMultiplier();
+   }
 
     private void transferHeat() {
         //Transfer from plasma to casing
@@ -333,10 +347,10 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             if (Math.abs(caseWaterHeat) > HeatAPI.EPSILON) {
                 int waterToVaporize = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy());
                 waterToVaporize = Math.min(waterToVaporize, Math.min(waterTank.getFluidAmount(), MathUtils.clampToInt(steamTank.getNeeded())));
-                if (waterToVaporize > 0) {
-                    MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
-                    steamTank.insert(GenExtraChemicals.POLONIUM_CONTAINING_STEAM.asStack(waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
-                    caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
+               if (waterToVaporize > 0) {
+                  MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
+                  steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
+                  caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
                     heatCapacitor.handleHeat(-caseWaterHeat);
                 }
             }
@@ -454,36 +468,37 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public int getMinInjectionRate(boolean active) {
-        double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-        double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
-        double aMin = burnTemperature * burnRatio * plasmaCaseConductivity * (k + caseAirConductivity) /
-                (GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get() * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) -
-                        plasmaCaseConductivity * (k + caseAirConductivity));
+      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      double energyPerFuel = getEffectiveEnergyPerFuel();
+      double aMin = burnTemperature * burnRatio * plasmaCaseConductivity * (k + caseAirConductivity) /
+              (energyPerFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) -
+                      plasmaCaseConductivity * (k + caseAirConductivity));
         return 2 * Mth.ceil(aMin / 2D);
     }
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getMaxPlasmaTemperature(boolean active) {
-        double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-        double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
-        long injectionRate = Math.max(this.injectionRate, lastBurned);
-        return injectionRate * GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get() / plasmaCaseConductivity *
-                (plasmaCaseConductivity + k + caseAirConductivity) / (k + caseAirConductivity);
+      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      long injectionRate = Math.max(this.injectionRate, lastBurned);
+      return injectionRate * getEffectiveEnergyPerFuel() / plasmaCaseConductivity *
+              (plasmaCaseConductivity + k + caseAirConductivity) / (k + caseAirConductivity);
     }
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getMaxCasingTemperature(boolean active) {
-        double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-        long injectionRate = Math.max(this.injectionRate, lastBurned);
-        return MathUtils.multiplyClamped(GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get(), injectionRate)
-                / (k + GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get());
+      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+      long injectionRate = Math.max(this.injectionRate, lastBurned);
+      return getEffectiveEnergyPerFuel() * injectionRate
+              / (k + GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get());
     }
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getIgnitionTemperature(boolean active) {
-        double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-        double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
-        double energyPerFusionFuel = GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get();
+      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      double energyPerFusionFuel = getEffectiveEnergyPerFuel();
         return burnTemperature * energyPerFusionFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) /
                 (energyPerFusionFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) - plasmaCaseConductivity * (k + caseAirConductivity));
     }
