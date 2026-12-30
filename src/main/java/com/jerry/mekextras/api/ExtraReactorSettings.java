@@ -111,7 +111,9 @@ public final class ExtraReactorSettings {
 
     /**
      * 为某一种燃料单独设定能量倍率，会与全局倍率相乘。
-     * 传入 1.0 可取消该燃料的单独设置。
+     * <p>
+     * 这是对单个燃料的<b>显式覆盖</b>：如果同一种燃料也用 {@link #registerFuel} 注册过，
+     * 以这里设置的值为准。传入 1.0 可取消该燃料的单独设置（此时会回落到注册值）。
      */
     public static boolean setFuelEnergy(String chemicalId, double multiplier) {
         if (chemicalId == null || multiplier < 0 || !Double.isFinite(multiplier)) {
@@ -126,10 +128,12 @@ public final class ExtraReactorSettings {
     }
 
     /**
-     * 查询某一种燃料的单独倍率，未单独设置时返回 1.0。
+     * 查询某一种燃料最终生效的单独倍率。
+     * <p>
+     * 优先级：{@link #setFuelEnergy} 的显式设置 &gt; {@link #registerFuel} 注册时给的值 &gt; 1.0。
      */
     public static double getFuelEnergy(String chemicalId) {
-        return CUSTOM_FUEL_ENERGY.getOrDefault(chemicalId, 1.0D);
+        return resolveFuelEnergy(chemicalId);
     }
 
     /**
@@ -206,7 +210,7 @@ public final class ExtraReactorSettings {
         if (id == null) {
             return 1.0D;
         }
-        return REGISTERED_FUELS.getOrDefault(id, 1.0D);
+        return resolveFuelEnergy(id);
     }
 
     // ------------------------------------------------------------------ 液冷模式
@@ -370,5 +374,21 @@ public final class ExtraReactorSettings {
     private static String chemicalId(Chemical chemical) {
         ResourceLocation location = MekanismAPI.CHEMICAL_REGISTRY.getKey(chemical);
         return location == null ? null : location.toString();
+    }
+
+    /**
+     * 解析某化学品最终生效的单独能量倍率。
+     * <p>
+     * 优先级：{@code setFuelEnergy} 的显式覆盖 &gt; {@code registerFuel} 注册时给的值 &gt; 1.0。
+     */
+    private static double resolveFuelEnergy(String chemicalId) {
+        if (chemicalId == null) {
+            return 1.0D;
+        }
+        Double custom = CUSTOM_FUEL_ENERGY.get(chemicalId);
+        if (custom != null) {
+            return custom;
+        }
+        return REGISTERED_FUELS.getOrDefault(chemicalId, 1.0D);
     }
 }

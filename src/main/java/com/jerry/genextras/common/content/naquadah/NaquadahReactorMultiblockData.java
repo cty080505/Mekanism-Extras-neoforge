@@ -471,10 +471,15 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
       double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
       double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
       double energyPerFuel = getEffectiveEnergyPerFuel();
-      double aMin = burnTemperature * burnRatio * plasmaCaseConductivity * (k + caseAirConductivity) /
-              (energyPerFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) -
-                      plasmaCaseConductivity * (k + caseAirConductivity));
-        return 2 * Mth.ceil(aMin / 2D);
+     double aMin = burnTemperature * burnRatio * plasmaCaseConductivity * (k + caseAirConductivity) /
+             (energyPerFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) -
+                     plasmaCaseConductivity * (k + caseAirConductivity));
+      //The energy per fuel may be zero (or low enough to make the formula negative), in which case there is no
+      //meaningful minimum injection rate, so clamp the result into the valid range.
+      if (aMin <= 0 || !Double.isFinite(aMin)) {
+         return MAX_INJECTION;
+      }
+      return Math.min(MAX_INJECTION, 2 * Mth.ceil(aMin / 2D));
     }
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
