@@ -1,0 +1,2 @@
+# Allow scripts to access Mekanism Extras classes (e.g. com.jerry.mekextras.api.ExtraFluidConversions)
++com.jerry.mekextras

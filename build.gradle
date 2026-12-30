@@ -115,6 +115,10 @@ dependencies {
     implementation "curse.maven:evolved-mekanism-1230085:9685802"
 
     runtimeOnly "cc.tweaked:cc-tweaked-${minecraft_version}-forge:${cctVersion}"
+
+    // Local KubeJS, used only by the dev server so the scriptable API can be exercised.
+    // The jars live in local_libs/ and are not tracked by git; the folder may be absent.
+    runtimeOnly fileTree(dir: 'local_libs', include: '*.jar')
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

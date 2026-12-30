@@ -1,6 +1,7 @@
 package com.jerry.mekextras.common.tile.machine;
 
 import com.jerry.mekextras.api.ExtraUpgrade;
+import com.jerry.mekextras.api.ExtraFluidConversions;
 import com.jerry.mekextras.common.config.ExtraConfig;
 import com.jerry.mekextras.common.registries.ExtraBlocks;
 import com.jerry.mekextras.common.registries.ExtraFluids;
@@ -266,18 +267,24 @@ public class TileEntityAdvancedElectricPump extends TileEntityMekanism implement
 
    private FluidStack getOutput(Fluid sourceFluid, boolean hasFilter) {
       boolean hasMembrane = this.upgradeComponent.isUpgradeInstalled(ExtraUpgrade.IONIC_MEMBRANE);
+      if (hasMembrane) {
+         //Scriptable conversion table, may be reconfigured at runtime through scripts
+         if (ExtraFluidConversions.isDisabledFluid(sourceFluid)) {
+            return new FluidStack(sourceFluid, 1000);
+         }
+         FluidStack converted = ExtraFluidConversions.convertFluid(sourceFluid);
+         if (converted != null) {
+            return converted;
+         }
+      }
       if (sourceFluid == Fluids.WATER) {
          if (hasFilter) {
             return MekanismFluids.HEAVY_WATER.asStack(ExtraConfig.extraGeneralConfig.pumpHeavyWaterAmount.get());
          } else {
             return MekanismConfig.general.pumpInfiniteFluidSources.get() ? new FluidStack(sourceFluid, 1000) : new FluidStack(sourceFluid, 100000);
          }
-      } else if (sourceFluid == ExtraFluids.NAQUADAH_HEXAFLUORIDE.get() && hasMembrane) {
-         return new FluidStack((Fluid)ExtraFluids.RICH_NAQUADAH_FUEL.get(), 1000);
       } else {
-         return sourceFluid == MekanismFluids.URANIUM_HEXAFLUORIDE.get() && hasMembrane
-            ? new FluidStack((Fluid)ExtraFluids.RICH_URANIUM_FUEL.get(), 1000)
-            : new FluidStack(sourceFluid, 1000);
+         return new FluidStack(sourceFluid, 1000);
       }
    }
 
