@@ -2,6 +2,8 @@ package com.jerry.mekextras.mixin;
 
 import com.jerry.mekextras.api.ExtraUpgrade;
 import com.jerry.mekextras.api.mixin.IMixinMachineEnergyContainer;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import java.util.function.Predicate;
 import mekanism.api.AutomationType;
 import mekanism.api.IContentsListener;
 import mekanism.api.Upgrade;
@@ -9,74 +11,68 @@ import mekanism.common.capabilities.energy.BasicEnergyContainer;
 import mekanism.common.capabilities.energy.MachineEnergyContainer;
 import mekanism.common.tile.base.TileEntityMekanism;
 import mekanism.common.util.MekanismUtils;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.function.Predicate;
-
-@Mixin(value = MachineEnergyContainer.class, remap = false)
+@Mixin(
+   value = {MachineEnergyContainer.class},
+   remap = false
+)
 public abstract class MixinMachineEnergyContainer<TILE extends TileEntityMekanism> extends BasicEnergyContainer implements IMixinMachineEnergyContainer {
+   @Shadow
+   @Final
+   protected TILE tile;
 
-    @Shadow
-    @Final
-    protected TILE tile;
+   @Shadow
+   public abstract void setMaxEnergy(long var1);
 
-    @Shadow
-    protected long currentEnergyPerTick;
+   @Shadow
+   public abstract long getBaseMaxEnergy();
 
-    @Shadow
-    public abstract void setMaxEnergy(long maxEnergy);
+   @Shadow
+   public abstract void updateMaxEnergy();
 
-    @Shadow
-    public abstract long getBaseMaxEnergy();
+   @Shadow
+   public abstract void updateEnergyPerTick();
 
-    @Shadow
-    public abstract void updateMaxEnergy();
+   protected MixinMachineEnergyContainer(
+      long maxEnergy, Predicate<AutomationType> canExtract, Predicate<AutomationType> canInsert, @Nullable IContentsListener listener
+   ) {
+      super(maxEnergy, canExtract, canInsert, listener);
+   }
 
-    @Shadow
-    public abstract void updateEnergyPerTick();
+   @ModifyReturnValue(
+      method = {"getEnergyPerTick"},
+      at = {@At("RETURN")}
+   )
+   public long mekextras$getEnergyPerTick(long currentEnergyPerTick) {
+      return this.tile.supportsUpgrade(ExtraUpgrade.CREATIVE) && this.tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE) ? 0L : currentEnergyPerTick;
+   }
 
-    protected MixinMachineEnergyContainer(long maxEnergy, Predicate<@NotNull AutomationType> canExtract, Predicate<@NotNull AutomationType> canInsert, @Nullable IContentsListener listener) {
-        super(maxEnergy, canExtract, canInsert, listener);
-    }
+   @Override
+   public void mekextras$extraUpdateMaxEnergy() {
+      if (this.tile.supportsUpgrade(Upgrade.ENERGY) || this.tile.supportsUpgrade(ExtraUpgrade.CREATIVE)) {
+         if (this.tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE)) {
+            this.setMaxEnergy(Long.MAX_VALUE);
+         } else {
+            this.setMaxEnergy(MekanismUtils.getMaxEnergy(this.tile, this.getBaseMaxEnergy()));
+         }
+      }
+   }
 
-
-    @Inject(method = "getEnergyPerTick", at = @At(value = "RETURN"), cancellable = true)
-    public void mixinGetEnergyPerTick(CallbackInfoReturnable<Long> cir) {
-        if (tile.supportsUpgrade(ExtraUpgrade.CREATIVE)) {
-            cir.setReturnValue(tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE) ? 0 : currentEnergyPerTick);
-        }
-    }
-
-    @Override
-    public void mekanism_Extras$extraUpdateMaxEnergy() {
-        if (tile.supportsUpgrade(Upgrade.ENERGY) || tile.supportsUpgrade(ExtraUpgrade.CREATIVE)) {
-            if (tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE)) {
-                setMaxEnergy(Long.MAX_VALUE);
-            } else {
-                setMaxEnergy(MekanismUtils.getMaxEnergy(tile, getBaseMaxEnergy()));
-            }
-        }
-    }
-
-    @Override
-    public void mekanism_Extras$extraRecalculateUpgrades(Upgrade upgrade) {
-        if (upgrade == ExtraUpgrade.CREATIVE) {
-            mekanism_Extras$extraUpdateMaxEnergy();
-            if (getMaxEnergy() == Long.MAX_VALUE) {
-                setEnergy(Long.MAX_VALUE);
-            }
-        } else if (upgrade == Upgrade.ENERGY) {
-            if (getMaxEnergy() != Long.MAX_VALUE) {
-                updateMaxEnergy();
-                updateEnergyPerTick();
-            }
-        }
-    }
+   @Override
+   public void mekextras$extraRecalculateUpgrades(Upgrade upgrade) {
+      if (upgrade == ExtraUpgrade.CREATIVE) {
+         this.mekextras$extraUpdateMaxEnergy();
+         if (this.getMaxEnergy() == Long.MAX_VALUE) {
+            this.setEnergy(Long.MAX_VALUE);
+         }
+      } else if (upgrade == Upgrade.ENERGY && this.getMaxEnergy() != Long.MAX_VALUE) {
+         this.updateMaxEnergy();
+         this.updateEnergyPerTick();
+      }
+   }
 }

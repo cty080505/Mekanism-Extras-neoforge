@@ -3,10 +3,17 @@ package com.jerry.mekextras.common.integration.mekaf.registries;
 import com.google.common.collect.HashBasedTable;
 import com.google.common.collect.Table;
 import com.jerry.mekaf.common.content.blocktype.AdvancedFactoryType;
-import com.jerry.mekextras.MekanismExtras;
-import com.jerry.mekextras.common.block.prefab.BlockExtraAdvancedFactoryMachine.BlockExtraAdvancedFactory;
+import com.jerry.mekextras.common.block.prefab.BlockExtraAdvancedFactoryMachine;
 import com.jerry.mekextras.common.integration.mekaf.item.block.machine.ItemBlockExtraAdvancedFactory;
-import com.jerry.mekextras.common.integration.mekaf.tile.factory.*;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraCentrifugingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraCrystallizingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraDissolvingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraItemStackToChemicalStackFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraLiquifyingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraPRCFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraPaintingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.TileEntityExtraWashingFactory;
+import com.jerry.mekextras.common.integration.mekaf.tile.factory.base.TileEntityExtraAdvancedFactoryBase;
 import com.jerry.mekextras.common.tier.ExtraFactoryTier;
 import com.jerry.mekextras.common.util.ExtraEnumUtils;
 import mekanism.common.capabilities.Capabilities;
@@ -21,48 +28,56 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class ExtraAdvancedFactoryTileEntityTypes {
+   public static final TileEntityTypeDeferredRegister AF_TILE_ENTITY_TYPES = new TileEntityTypeDeferredRegister("mekanism_extras");
+   private static final Table<ExtraFactoryTier, AdvancedFactoryType, TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedFactoryBase<?, ?>>> AF_FACTORIES = HashBasedTable.create();
 
-    private ExtraAdvancedFactoryTileEntityTypes() {}
+   private ExtraAdvancedFactoryTileEntityTypes() {
+   }
 
-    public static final TileEntityTypeDeferredRegister AF_TILE_ENTITY_TYPES = new TileEntityTypeDeferredRegister(MekanismExtras.MOD_ID);
+   private static void registerFactory(
+      ExtraFactoryTier tier,
+      AdvancedFactoryType type,
+      ExtraAdvancedFactoryTileEntityTypes.ExtraAdvancedBlockEntityFactory<? extends TileEntityExtraAdvancedFactoryBase<?, ?>> factoryConstructor
+   ) {
+      BlockRegistryObject<BlockExtraAdvancedFactoryMachine.BlockExtraAdvancedFactory<?>, ItemBlockExtraAdvancedFactory> block = ExtraAdvancedFactoryBlocks.getExtraAdvancedFactory(
+         tier, type
+      );
+      TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedFactoryBase<?, ?>> tileRO = AF_TILE_ENTITY_TYPES.mekBuilder(
+            block, (pos, state) -> factoryConstructor.create(block, pos, state, type)
+         )
+         .clientTicker(TileEntityMekanism::tickClient)
+         .serverTicker(TileEntityMekanism::tickServer)
+         .withSimple(Capabilities.CONFIG_CARD)
+         .build();
+      AF_FACTORIES.put(tier, type, tileRO);
+   }
 
-    private static final Table<ExtraFactoryTier, AdvancedFactoryType, TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedBase<?>>> AF_FACTORIES = HashBasedTable.create();
+   public static TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedFactoryBase<?, ?>> getExtraAdvancedFactoryTile(
+      ExtraFactoryTier tier, AdvancedFactoryType type
+   ) {
+      return (TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedFactoryBase<?, ?>>)AF_FACTORIES.get(tier, type);
+   }
 
-    static {
-        for (ExtraFactoryTier tier : ExtraEnumUtils.EXTRA_FACTORY_TIERS) {
-            registerFactory(tier, AdvancedFactoryType.OXIDIZING, TileEntityExtraOxidizingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.DISSOLVING, TileEntityExtraDissolvingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.CHEMICAL_INFUSING, TileEntityExtraChemicalInfusingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.WASHING, TileEntityExtraWashingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.PRESSURISED_REACTING, TileEntityExtraPRCFactory::new);
-            registerFactory(tier, AdvancedFactoryType.CRYSTALLIZING, TileEntityExtraCrystallizingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.CENTRIFUGING, TileEntityExtraCentrifugingFactory::new);
-            registerFactory(tier, AdvancedFactoryType.LIQUIFYING, TileEntityExtraLiquifyingFactory::new);
-        }
-    }
+   public static TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedFactoryBase<?, ?>>[] getExtraAdvancedFactoryTiles() {
+      return AF_FACTORIES.values().toArray(new TileEntityTypeRegistryObject[0]);
+   }
 
-    private static void registerFactory(ExtraFactoryTier tier, AdvancedFactoryType type, ExtraAdvancedBlockEntityFactory<? extends TileEntityExtraAdvancedBase<?>> factoryConstructor) {
-        BlockRegistryObject<BlockExtraAdvancedFactory<?>, ItemBlockExtraAdvancedFactory> block = ExtraAdvancedFactoryBlocks.getAdvancedFactory(tier, type);
-        TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedBase<?>> tileRO = AF_TILE_ENTITY_TYPES.mekBuilder(block, (pos, state) -> factoryConstructor.create(block, pos, state))
-                .clientTicker(TileEntityMekanism::tickClient)
-                .serverTicker(TileEntityMekanism::tickServer)
-                .withSimple(Capabilities.CONFIG_CARD)
-                .build();
-        AF_FACTORIES.put(tier, type, tileRO);
-    }
+   static {
+      for (ExtraFactoryTier tier : ExtraEnumUtils.EXTRA_FACTORY_TIERS) {
+         registerFactory(tier, AdvancedFactoryType.OXIDIZING, TileEntityExtraItemStackToChemicalStackFactory::new);
+         registerFactory(tier, AdvancedFactoryType.DISSOLVING, TileEntityExtraDissolvingFactory::new);
+         registerFactory(tier, AdvancedFactoryType.WASHING, TileEntityExtraWashingFactory::new);
+         registerFactory(tier, AdvancedFactoryType.PRESSURISED_REACTING, TileEntityExtraPRCFactory::new);
+         registerFactory(tier, AdvancedFactoryType.CRYSTALLIZING, TileEntityExtraCrystallizingFactory::new);
+         registerFactory(tier, AdvancedFactoryType.CENTRIFUGING, TileEntityExtraCentrifugingFactory::new);
+         registerFactory(tier, AdvancedFactoryType.LIQUIFYING, TileEntityExtraLiquifyingFactory::new);
+         registerFactory(tier, AdvancedFactoryType.PIGMENT_EXTRACTING, TileEntityExtraItemStackToChemicalStackFactory::new);
+         registerFactory(tier, AdvancedFactoryType.PAINTING, TileEntityExtraPaintingFactory::new);
+      }
+   }
 
-    public static TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedBase<?>> getAdvancedFactoryTile(ExtraFactoryTier tier, AdvancedFactoryType type) {
-        return AF_FACTORIES.get(tier, type);
-    }
-
-    @SuppressWarnings("unchecked")
-    public static TileEntityTypeRegistryObject<? extends TileEntityExtraAdvancedBase<?>>[] getFactoryTiles() {
-        return AF_FACTORIES.values().toArray(new TileEntityTypeRegistryObject[0]);
-    }
-
-    @FunctionalInterface
-    private interface ExtraAdvancedBlockEntityFactory<BE extends BlockEntity> {
-
-        BE create(Holder<Block> block, BlockPos pos, BlockState state);
-    }
+   @FunctionalInterface
+   private interface ExtraAdvancedBlockEntityFactory<BE extends BlockEntity> {
+      BE create(Holder<Block> var1, BlockPos var2, BlockState var3, AdvancedFactoryType var4);
+   }
 }

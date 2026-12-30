@@ -11,29 +11,23 @@ import org.jetbrains.annotations.Nullable;
 
 @NothingNullByDefault
 public class ExtraMoreMachineFactoryOutputInventorySlot extends BasicInventorySlot {
+   private final TileEntityExtraMoreMachineFactory<?> factory;
 
-    private final TileEntityExtraMoreMachineFactory<?> factory;
+   public static ExtraMoreMachineFactoryOutputInventorySlot at(TileEntityExtraMoreMachineFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
+      return new ExtraMoreMachineFactoryOutputInventorySlot(factory, listener, x, y);
+   }
 
-    public static ExtraMoreMachineFactoryOutputInventorySlot at(TileEntityExtraMoreMachineFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
-        return new ExtraMoreMachineFactoryOutputInventorySlot(factory, listener, x, y);
-    }
+   private ExtraMoreMachineFactoryOutputInventorySlot(TileEntityExtraMoreMachineFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
+      super(ConstantPredicates.alwaysTrueBi(), ConstantPredicates.internalOnly(), ConstantPredicates.alwaysTrue(), listener, x, y);
+      this.setSlotType(ContainerSlotType.OUTPUT);
+      this.factory = factory;
+   }
 
-    private ExtraMoreMachineFactoryOutputInventorySlot(TileEntityExtraMoreMachineFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
-        super(ConstantPredicates.alwaysTrueBi(), ConstantPredicates.internalOnly(), ConstantPredicates.alwaysTrue(), listener, x, y);
-        setSlotType(ContainerSlotType.OUTPUT);
-        this.factory = factory;
-    }
-
-    @Override
-    public int getLimit(ItemStack stack) {
-        return switch (factory.tier) {
-            case ABSOLUTE -> super.getLimit(stack) * 8;
-            case SUPREME -> super.getLimit(stack) * 16;
-            case COSMIC -> super.getLimit(stack) * 32;
-            case INFINITE -> super.getLimit(stack) * 64;
-        };
-    }
-
+   public int getLimit(ItemStack stack) {
+      try {
+         return Math.multiplyExact(super.getLimit(stack), 8 << this.factory.tier.ordinal());
+      } catch (ArithmeticException var3) {
+         return Integer.MAX_VALUE;
+      }
+   }
 }
-
-

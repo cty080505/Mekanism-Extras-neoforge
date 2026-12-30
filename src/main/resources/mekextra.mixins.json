@@ -2,20 +2,22 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.jerry.mekextras.mixin",
-  "compatibilityLevel": "JAVA_8",
+  "compatibilityLevel": "JAVA_21",
   "refmap": "Mekanism_Extras.refmap.json",
   "mixins": [
+    "LogisticalTransporterBaseAccessor",
     "MixinBinInventorySlot",
     "MixinBlockEnergyCube",
-    "MixinBlockTileBuilder",
     "MixinFactory",
-    "MixinLogisticalTransporterBase",
     "MixinMachineEnergyContainer",
     "MixinMekanismBlocks",
     "MixinMekanismBlockTypes",
     "MixinRecipeCacheLookupMonitor",
     "MixinTileComponentEjector",
     "MixinTileEntityDigitalMiner",
+    "MixinTurbineChemicalTank",
+    "MixinTurbineMultiblockData",
+    "MixinTransporterPathfinder",
     "MixinUpgrade",
     "MixinUpgradeUtils",
     "integration.mekaf.MixinAdvancedFactory",
@@ -24,11 +26,12 @@
   ],
   "client": [
     "client.MixinMekanismRenderer",
-    "client.MixinRecipeViewerRecipeType",
     "client.recipe_viewer.emi.MixinMekanismEmi",
-    "client.recipe_viewer.jei.MixinMoreMachineJEI"
+    "client.recipe_viewer.emi.MixinMoreMachineEmi",
+    "client.MixinRecipeViewerRecipeType"
   ],
   "injectors": {
-    "defaultRequire": 1
+    "defaultRequire": 1,
+    "maxShiftBy": 5
   }
 }

@@ -1,12 +1,13 @@
 modLoader = "javafml"
 loaderVersion = "${loader_version_range}"
+issueTrackerURL = "https://github.com/lostmyself8/Mekanism-Extras/issues"
 license = "${mod_license}"
 
 [[mods]]
     modId = "${mod_id}"
     version = "${mod_version}"
-    displayName = "Mekanism Extras"
-    displayURL= "https://www.curseforge.com/members/lost_myself8/projects"
+    displayName = "MekanismExtras"
+    displayURL = "https://github.com/lostmyself8/Mekanism-Extras"
     logoFile= "logo.png"
     credits="Thank you to all those who have made any contributions to this mod"
     authors = "${mod_authors}"
@@ -14,7 +15,9 @@ license = "${mod_license}"
 
 [[mixins]]
     config = "mekextra.mixins.json"
-    description = '''${mod_description}'''
+
+[[accessTransformers]]
+    file = "META-INF/accesstransformer.cfg"
 
 [[dependencies.${mod_id}]]
     modId = "neoforge"
@@ -33,6 +36,13 @@ license = "${mod_license}"
 [[dependencies.${mod_id}]]
     modId = "mekanism"
     type = "required"
-    versionRange = "[10.7.17]"
+    versionRange = "[10.7.19,)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+[[dependencies.${mod_id}]]
+    modId = "mekmm"
+    type = "optional"
+    versionRange = "[1.4.0,)"
     ordering = "AFTER"
     side = "BOTH"

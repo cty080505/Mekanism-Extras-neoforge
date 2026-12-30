@@ -11,29 +11,23 @@ import org.jetbrains.annotations.Nullable;
 
 @NothingNullByDefault
 public class ExtraFactoryOutputInventorySlot extends BasicInventorySlot {
+   private final TileEntityExtraFactory<?> factory;
 
-    private final TileEntityExtraFactory<?> factory;
+   public static ExtraFactoryOutputInventorySlot at(TileEntityExtraFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
+      return new ExtraFactoryOutputInventorySlot(factory, listener, x, y);
+   }
 
-    public static ExtraFactoryOutputInventorySlot at(TileEntityExtraFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
-        return new ExtraFactoryOutputInventorySlot(factory, listener, x, y);
-    }
+   private ExtraFactoryOutputInventorySlot(TileEntityExtraFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
+      super(ConstantPredicates.alwaysTrueBi(), ConstantPredicates.internalOnly(), ConstantPredicates.alwaysTrue(), listener, x, y);
+      this.setSlotType(ContainerSlotType.OUTPUT);
+      this.factory = factory;
+   }
 
-    private ExtraFactoryOutputInventorySlot(TileEntityExtraFactory<?> factory, @Nullable IContentsListener listener, int x, int y) {
-        super(ConstantPredicates.alwaysTrueBi(), ConstantPredicates.internalOnly(), ConstantPredicates.alwaysTrue(), listener, x, y);
-        setSlotType(ContainerSlotType.OUTPUT);
-        this.factory = factory;
-    }
-
-    @Override
-    public int getLimit(ItemStack stack) {
-        return switch (factory.tier) {
-            case ABSOLUTE -> super.getLimit(stack) * 8;
-            case SUPREME -> super.getLimit(stack) * 16;
-            case COSMIC -> super.getLimit(stack) * 32;
-            case INFINITE -> super.getLimit(stack) * 64;
-        };
-    }
-
+   public int getLimit(ItemStack stack) {
+      try {
+         return Math.multiplyExact(super.getLimit(stack), 8 << this.factory.tier.ordinal());
+      } catch (ArithmeticException var3) {
+         return Integer.MAX_VALUE;
+      }
+   }
 }
-
-

@@ -2,6 +2,7 @@ package com.jerry.genextras.common.config;
 
 import com.jerry.genextras.common.content.naquadah.NaquadahReactorMultiblockData;
 import mekanism.common.config.BaseMekanismConfig;
+import mekanism.common.config.value.CachedBooleanValue;
 import mekanism.common.config.value.CachedDoubleValue;
 import mekanism.common.config.value.CachedIntValue;
 import mekanism.common.config.value.CachedLongValue;
@@ -25,6 +26,7 @@ public class ExtraGeneratorsConfig extends BaseMekanismConfig {
     public final CachedLongValue reactorEnergyCapacity;
     public final CachedIntValue reactorWaterPerInjection;
     public final CachedLongValue reactorSteamPerInjection;
+    public final CachedBooleanValue reactorRequireBurningForSteam;
 
     public final CachedLongValue hohlraumMaxGas;
     public final CachedLongValue hohlraumFillRate;
@@ -57,6 +59,8 @@ public class ExtraGeneratorsConfig extends BaseMekanismConfig {
                 .defineInRange("waterPerInjection", 1_000 * FluidType.BUCKET_VOLUME, 1, Integer.MAX_VALUE / NaquadahReactorMultiblockData.MAX_INJECTION));
         reactorSteamPerInjection = CachedLongValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_STEAM_INJECTION.applyToBuilder(builder)
                 .defineInRange("poloniumPerInjection", 100L * baseMaxFissile, 1, Long.MAX_VALUE / NaquadahReactorMultiblockData.MAX_INJECTION));
+        reactorRequireBurningForSteam = CachedBooleanValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_REQUIRE_BURNING_FOR_STEAM.applyToBuilder(builder)
+                .define("requireBurningForSteam", true));
         builder.pop();
 
         this.configSpec = builder.build();

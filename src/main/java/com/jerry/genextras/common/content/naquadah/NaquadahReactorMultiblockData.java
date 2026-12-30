@@ -328,15 +328,17 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         }
 
         //Transfer from casing to water if necessary
-        double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() * (lastCaseTemperature - biomeAmbientTemp);
-        if (Math.abs(caseWaterHeat) > HeatAPI.EPSILON) {
-            int waterToVaporize = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy());
-            waterToVaporize = Math.min(waterToVaporize, Math.min(waterTank.getFluidAmount(), MathUtils.clampToInt(steamTank.getNeeded())));
-            if (waterToVaporize > 0) {
-                MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
-                steamTank.insert(GenExtraChemicals.POLONIUM_CONTAINING_STEAM.asStack(waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
-                caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
-                heatCapacitor.handleHeat(-caseWaterHeat);
+        if (canGenerateSteam()) {
+            double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() * (lastCaseTemperature - biomeAmbientTemp);
+            if (Math.abs(caseWaterHeat) > HeatAPI.EPSILON) {
+                int waterToVaporize = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy());
+                waterToVaporize = Math.min(waterToVaporize, Math.min(waterTank.getFluidAmount(), MathUtils.clampToInt(steamTank.getNeeded())));
+                if (waterToVaporize > 0) {
+                    MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
+                    steamTank.insert(GenExtraChemicals.POLONIUM_CONTAINING_STEAM.asStack(waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
+                    caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
+                    heatCapacitor.handleHeat(-caseWaterHeat);
+                }
             }
         }
 
@@ -350,6 +352,15 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             heatCapacitor.handleHeat(-caseAirHeat);
             energyContainer.insert(MathUtils.clampToLong(caseAirHeat * GeneratorsExtraConfig.extraGenerators.reactorThermocoupleEfficiency.get()), Action.EXECUTE, AutomationType.INTERNAL);
         }
+    }
+
+    /**
+     * Whether the reactor is currently allowed to produce steam. By default a reaction must actually be burning for steam to be generated, as otherwise
+     residual casing heat would keep producing polonium containing steam indefinitely after the fuel has run out. Passive power generation is
+     intentionally <em>not</em> gated by this, as that behavior is unchanged.
+     */
+    private boolean canGenerateSteam() {
+        return !GeneratorsExtraConfig.extraGenerators.reactorRequireBurningForSteam.get() || isBurning();
     }
 
     @NotNull

@@ -3,9 +3,7 @@ package com.jerry.mekextras.api.mixin;
 import mekanism.api.Upgrade;
 
 public interface IMixinMachineEnergyContainer {
+   void mekextras$extraUpdateMaxEnergy();
 
-    void mekanism_Extras$extraUpdateMaxEnergy();
-
-    void mekanism_Extras$extraRecalculateUpgrades(Upgrade upgrade);
-
+   void mekextras$extraRecalculateUpgrades(Upgrade var1);
 }

@@ -17,6 +17,20 @@ base {
     archivesName = mod_id
 }
 
+jar {
+    manifest {
+        attributes([
+                'MixinConfigs'          : 'mekextra.mixins.json',
+                'Specification-Title'   : mod_id,
+                'Specification-Version' : '1.4.2',
+                'Specification-Vendor'  : 'MekanismExtras Team',
+                'Implementation-Title'  : "${mod_id}-${minecraft_version}",
+                'Implementation-Version': '1.4.2',
+                'Implementation-Vendor' : 'MekanismExtras Team',
+        ])
+    }
+}
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 //neoForge {
@@ -87,16 +101,18 @@ dependencies {
 //    compileOnly "mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}"
     implementation "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     compileOnly "dev.emi:emi-neoforge:${emi_version}:api"
+    // Only used for the source-retention @Generated marker annotation
+    compileOnly "org.projectlombok:lombok:1.18.34"
 
     implementation "mekanism:Mekanism:${mekanism_version}"
     runtimeOnly "mekanism:Mekanism:${mekanism_version}:additions"
     implementation "mekanism:Mekanism:${mekanism_version}:generators"
     runtimeOnly "mekanism:Mekanism:${mekanism_version}:tools"
 
-    implementation "curse.maven:mekanism-more-machine-1275257:7324317"
+    implementation "curse.maven:mekanism-more-machine-1275257:9393169"
 
     runtimeOnly "curse.maven:iglee-library-541199:7000755"
-    implementation "curse.maven:evolved-mekanism-1230085:7321395"
+    implementation "curse.maven:evolved-mekanism-1230085:9685802"
 
     runtimeOnly "cc.tweaked:cc-tweaked-${minecraft_version}-forge:${cctVersion}"
 }

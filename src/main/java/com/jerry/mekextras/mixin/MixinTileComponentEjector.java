@@ -12,22 +12,24 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(value = TileComponentEjector.class, remap = false)
+@Mixin(
+   value = {TileComponentEjector.class},
+   remap = false
+)
 public class MixinTileComponentEjector {
+   @Shadow
+   @Final
+   private TileEntityMekanism tile;
+   @Shadow
+   private int tickDelay;
 
-    @Shadow
-    @Final
-    private TileEntityMekanism tile;
-
-    @Shadow
-    private int tickDelay;
-
-    @Inject(method = "outputItems", at = @At(value = "TAIL"))
-    public void mixinGetEnergyPerTick(Direction facing, ConfigInfo info, CallbackInfo ci) {
-        if (tile.supportsUpgrade(ExtraUpgrade.CREATIVE)) {
-             if (tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE)) {
-                 tickDelay = 0;
-             }
-        }
-    }
+   @Inject(
+      method = {"outputItems"},
+      at = {@At("TAIL")}
+   )
+   public void mekextras$getEnergyPerTick(Direction facing, ConfigInfo info, CallbackInfo ci) {
+      if (this.tile.supportsUpgrade(ExtraUpgrade.CREATIVE) && this.tile.getComponent().isUpgradeInstalled(ExtraUpgrade.CREATIVE)) {
+         this.tickDelay = 0;
+      }
+   }
 }
