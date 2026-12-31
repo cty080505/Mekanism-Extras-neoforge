@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -68,6 +69,11 @@ public final class ExtraReactorSettings {
      * 脚本注册的额外燃料（可作为反应堆燃料的化学品），值为能量倍率。
      */
     private static final Map<String, Double> REGISTERED_FUELS = new ConcurrentHashMap<>();
+
+    /**
+     * 被脚本明确禁用的燃料。这些化学品既不会被反应堆的燃料罐接收，也无法被点燃。
+     */
+    private static final Set<String> DISABLED_FUELS = ConcurrentHashMap.newKeySet();
 
     /**
      * 冷却液流体 id，默认 {@code minecraft:water}。
@@ -184,6 +190,38 @@ public final class ExtraReactorSettings {
     }
 
     /**
+     * 禁用一种燃料：反应堆的燃料罐不再接收它，它也无法被点燃。
+     * <p>
+     * 这与把能量倍率设成 0 不同 —— 倍率为 0 只是让燃料不产生热量，
+     * 燃料罐依然会接收它、它依然会被白白消耗掉，而反应堆还会用余温继续发电。
+     * 想要「完全不能用这个燃料」，请用这个方法。
+     *
+     * @param chemicalId 化学品 id
+     * @return 参数合法返回 true
+     */
+    public static boolean disableFuel(String chemicalId) {
+        if (chemicalId == null) {
+            return false;
+        }
+        DISABLED_FUELS.add(chemicalId);
+        return true;
+    }
+
+    /**
+     * 取消禁用一种燃料（不会影响它注册时的能量倍率）。
+     */
+    public static boolean enableFuel(String chemicalId) {
+        return chemicalId != null && DISABLED_FUELS.remove(chemicalId);
+    }
+
+    /**
+     * 某化学品当前是否被禁用。
+     */
+    public static boolean isFuelDisabled(String chemicalId) {
+        return chemicalId != null && DISABLED_FUELS.contains(chemicalId);
+    }
+
+    /**
      * 某化学品是否是可用的反应堆燃料（内置的硅铀燃料或脚本注册的燃料）。
      */
     public static boolean isFuel(ChemicalStack stack) {
@@ -192,7 +230,7 @@ public final class ExtraReactorSettings {
         }
         Chemical chemical = stack.getChemical();
         String id = chemicalId(chemical);
-        return id != null && (REGISTERED_FUELS.containsKey(id) || isBuiltInFuel(stack));
+        return id != null && !isFuelDisabled(id) && (REGISTERED_FUELS.containsKey(id) || isBuiltInFuel(stack));
     }
 
     /**
@@ -299,6 +337,7 @@ public final class ExtraReactorSettings {
         energyMultiplier = 1.0D;
         CUSTOM_FUEL_ENERGY.clear();
         REGISTERED_FUELS.clear();
+        DISABLED_FUELS.clear();
         resetCoolant();
     }
 
@@ -317,6 +356,9 @@ public final class ExtraReactorSettings {
         }
         for (Map.Entry<String, Double> entry : CUSTOM_FUEL_ENERGY.entrySet()) {
             result.add("fuelEnergy: " + entry.getKey() + " x" + entry.getValue());
+        }
+        for (String disabled : DISABLED_FUELS) {
+            result.add("fuelDisabled: " + disabled);
         }
         return Collections.unmodifiableList(result);
     }
@@ -338,7 +380,11 @@ public final class ExtraReactorSettings {
      * 而 direct holder 不会接收 tag 绑定，判定结果恒为 false。
      */
     public static boolean isBuiltInFuel(ChemicalStack stack) {
-        return stack != null && !stack.isEmpty() && stack.is(GeneratorExtraTags.Chemicals.NAQUADAH_URANIUM_FUEL);
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        String id = chemicalId(stack.getChemical());
+        return id != null && !isFuelDisabled(id) && stack.is(GeneratorExtraTags.Chemicals.NAQUADAH_URANIUM_FUEL);
     }
 
     /**

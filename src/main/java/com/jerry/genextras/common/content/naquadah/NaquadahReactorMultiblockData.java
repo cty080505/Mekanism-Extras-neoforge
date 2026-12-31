@@ -322,9 +322,16 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     }
 
    private long burnFuel() {
+      //Read the energy before shrinking the tank, otherwise a tank that runs dry this tick would fall back to the
+      //default multiplier for that tick.
+      double energyPerFuel = getEffectiveEnergyPerFuel();
+      if (energyPerFuel <= 0) {
+         //The fuel would not heat the plasma at all, so burning it would only waste it.
+         return 0;
+      }
       long fuelBurned = MathUtils.clampToLong(Mth.clamp((lastPlasmaTemperature - burnTemperature) * burnRatio, 0, fuelTank.getStored()));
       MekanismUtils.logMismatchedStackSize(fuelTank.shrinkStack(fuelBurned, Action.EXECUTE), fuelBurned);
-      setPlasmaTemp(getPlasmaTemp() + (getEffectiveEnergyPerFuel() * fuelBurned / (double) plasmaHeatCapacity));
+      setPlasmaTemp(getPlasmaTemp() + (energyPerFuel * fuelBurned / (double) plasmaHeatCapacity));
       return fuelBurned;
    }
 
