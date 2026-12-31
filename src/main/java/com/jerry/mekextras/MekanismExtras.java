@@ -3,8 +3,10 @@ package com.jerry.mekextras;
 import com.jerry.genextras.common.content.naquadah.NaquadahReactorCache;
 import com.jerry.genextras.common.content.naquadah.NaquadahReactorMultiblockData;
 import com.jerry.genextras.common.content.naquadah.NaquadahReactorValidator;
+import com.jerry.genextras.common.config.GeneratorsExtraConfig;
 import com.jerry.genextras.common.registries.GenExtraFluids;
 import com.jerry.mekextras.common.ExtraLang;
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.mekextras.common.capabilities.ExtraCapabilities;
 import com.jerry.mekextras.common.command.builders.ExtraBuilders;
 import com.jerry.mekextras.common.config.ExtraConfig;
@@ -33,6 +35,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import org.slf4j.Logger;
 
 @Mod(MekanismExtras.MOD_ID)
@@ -60,9 +63,11 @@ public class MekanismExtras implements IModModule {
         versionNumber = new Version(modContainer);
         ExtraConfig.registerConfigs(modContainer);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
+        NeoForge.EVENT_BUS.addListener(this::onServerStarted);
         modEventBus.addListener(ExtraCapabilities::registerCapabilities);
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(ExtraConfig::onConfigLoad);
+        modEventBus.addListener(GeneratorsExtraConfig::onConfigLoad);
         ExtraItems.register(modEventBus);
         ExtraBlocks.register(modEventBus);
         ExtraFluids.register(modEventBus);
@@ -103,6 +108,14 @@ public class MekanismExtras implements IModModule {
             BuildCommand.register("naquadah", ExtraLang.NAQUADAH_REACTOR, new ExtraBuilders.NaquadahReactorBuilder());
         }
         event.getDispatcher().register(CommandMek.register());
+    }
+
+    private void onServerStarted(ServerStartedEvent event) {
+        //By the time the server starts the config is loaded, so the default for the naquadah reactor's air cooling
+        //switch can be read. A script that set the switch explicitly still wins over this default.
+        if (hooks.mekanismGenerators.isLoaded()) {
+            ExtraReactorSettings.applyAirCoolingConfig(GeneratorsExtraConfig.extraGenerators.reactorAllowAirCooling.get());
+        }
     }
 
     private void registerAdvancedFactory(IEventBus modEventBus) {

@@ -1,6 +1,7 @@
 package com.jerry.mekextras.api;
 
 import com.jerry.genextras.common.GeneratorExtraTags;
+import com.jerry.mekextras.MekanismExtras;
 import mekanism.api.MekanismAPI;
 import mekanism.api.chemical.Chemical;
 import mekanism.api.chemical.ChemicalStack;
@@ -90,6 +91,21 @@ public final class ExtraReactorSettings {
      */
     private static volatile double energyMultiplier = 1.0D;
 
+    /**
+     * 是否允许空冷。关闭后反应堆不再向环境散热，也不再被动发电。
+     */
+    private static volatile boolean airCoolingEnabled = true;
+
+    /**
+     * 脚本是否显式设置过空冷开关。显式设置过的脚本值优先于配置默认值。
+     */
+    private static volatile boolean airCoolingOverridden = false;
+
+    /**
+     * 配置项 {@code allowAirCooling} 的值，供 {@link #reset()} 恢复默认时使用。
+     */
+    private static volatile boolean airCoolingConfigDefault = true;
+
     private ExtraReactorSettings() {
     }
 
@@ -115,6 +131,46 @@ public final class ExtraReactorSettings {
         return energyMultiplier;
     }
 
+    // ------------------------------------------------------------------ 空冷模式
+
+    /**
+     * 设置是否允许空冷。
+     * <p>
+     * 关闭后反应堆<b>不再</b>把外壳的热量散向环境，也<b>不再</b>用这部分热量被动发电。
+     * 反应堆只能靠水冷把热带走，于是它变成一台纯粹的加工设备。
+     * <p>
+     * 这个设置会覆盖配置项 {@code allowAirCooling}，且优先于它 —— 配置重载不会把脚本的设置冲掉。
+     *
+     * @param enabled 是否允许空冷
+     * @return 总是返回 true
+     */
+    public static boolean setAirCoolingEnabled(boolean enabled) {
+        airCoolingEnabled = enabled;
+        airCoolingOverridden = true;
+        return true;
+    }
+
+    /**
+     * 当前是否允许空冷。
+     */
+    public static boolean getAirCoolingEnabled() {
+        return airCoolingEnabled;
+    }
+
+    /**
+     * 应用配置项 {@code allowAirCooling} 的默认值。
+     * <p>
+     * 只有在脚本没有显式设置过时才会写入 —— 脚本的显式设置优先于配置。
+     *
+     * @param allowAirCooling 配置项的值
+     */
+    public static void applyAirCoolingConfig(boolean allowAirCooling) {
+        airCoolingConfigDefault = allowAirCooling;
+        if (!airCoolingOverridden) {
+            airCoolingEnabled = allowAirCooling;
+        }
+    }
+
     /**
      * 为某一种燃料单独设定能量倍率，会与全局倍率相乘。
      * <p>
@@ -123,6 +179,7 @@ public final class ExtraReactorSettings {
      */
     public static boolean setFuelEnergy(String chemicalId, double multiplier) {
         if (chemicalId == null || multiplier < 0 || !Double.isFinite(multiplier)) {
+            MekanismExtras.LOGGER.warn("setFuelEnergy was called with an invalid chemical id '{}' or multiplier {}; the setting was not applied.", chemicalId, multiplier);
             return false;
         }
         if (multiplier == 1.0D) {
@@ -173,9 +230,11 @@ public final class ExtraReactorSettings {
      */
     public static boolean registerFuel(String chemicalId, double energy) {
         if (chemicalId == null || energy <= 0 || !Double.isFinite(energy)) {
+            MekanismExtras.LOGGER.warn("registerFuel was called with an invalid chemical id '{}' or energy {}; the fuel was not registered.", chemicalId, energy);
             return false;
         }
         if (chemical(chemicalId) == null) {
+            MekanismExtras.LOGGER.warn("registerFuel could not find the chemical '{}'; the fuel was not registered.", chemicalId);
             return false;
         }
         REGISTERED_FUELS.put(chemicalId, energy);
@@ -201,6 +260,7 @@ public final class ExtraReactorSettings {
      */
     public static boolean disableFuel(String chemicalId) {
         if (chemicalId == null) {
+            MekanismExtras.LOGGER.warn("disableFuel was called with a null chemical id; nothing was disabled.");
             return false;
         }
         DISABLED_FUELS.add(chemicalId);
@@ -270,10 +330,12 @@ public final class ExtraReactorSettings {
      */
     public static boolean setCoolant(String fluidId) {
         if (fluidId == null) {
+            MekanismExtras.LOGGER.warn("setCoolant was called with a null fluid id; the coolant was not changed.");
             return false;
         }
         ResourceLocation location = ResourceLocation.tryParse(fluidId);
         if (location == null || fluid(location) == null) {
+            MekanismExtras.LOGGER.warn("setCoolant could not find the fluid '{}'; the coolant was not changed. Note that the coolant must be a FLUID, not a chemical.", fluidId);
             return false;
         }
         coolantFluid = fluidId;
@@ -294,10 +356,12 @@ public final class ExtraReactorSettings {
      */
     public static boolean setCoolantOutput(String chemicalId) {
         if (chemicalId == null) {
+            MekanismExtras.LOGGER.warn("setCoolantOutput was called with a null chemical id; the coolant output was not changed.");
             return false;
         }
         ResourceLocation location = ResourceLocation.tryParse(chemicalId);
         if (location == null || chemical(location) == null) {
+            MekanismExtras.LOGGER.warn("setCoolantOutput could not find the chemical '{}'; the coolant output was not changed.", chemicalId);
             return false;
         }
         coolantOutput = chemicalId;
@@ -339,6 +403,8 @@ public final class ExtraReactorSettings {
         REGISTERED_FUELS.clear();
         DISABLED_FUELS.clear();
         resetCoolant();
+        airCoolingEnabled = airCoolingConfigDefault;
+        airCoolingOverridden = false;
     }
 
     // ------------------------------------------------------------------ 查询
@@ -349,6 +415,7 @@ public final class ExtraReactorSettings {
     public static List<String> describe() {
         List<String> result = new ArrayList<>();
         result.add("energyMultiplier = " + energyMultiplier);
+        result.add("airCooling = " + airCoolingEnabled);
         result.add("coolant = " + coolantFluid);
         result.add("coolantOutput = " + coolantOutput);
         for (Map.Entry<String, Double> entry : REGISTERED_FUELS.entrySet()) {

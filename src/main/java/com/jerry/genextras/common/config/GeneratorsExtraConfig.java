@@ -2,6 +2,7 @@ package com.jerry.genextras.common.config;
 
 import com.jerry.mekextras.MekanismExtras;
 import com.jerry.mekextras.common.config.ExtraConfigHelper;
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import mekanism.common.config.IMekanismConfig;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.IConfigSpec;
@@ -26,6 +27,11 @@ public class GeneratorsExtraConfig {
 
     public static void onConfigLoad(ModConfigEvent configEvent) {
         ExtraConfigHelper.onConfigLoad(configEvent, MekanismExtras.MOD_ID, KNOWN_CONFIGS);
+        //The config values cannot be read while the config is still loading, so the initial value is applied when the
+        //server starts instead. A reload happens while the config is loaded, so it can be applied right away.
+        if (configEvent instanceof ModConfigEvent.Reloading && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
+            ExtraReactorSettings.applyAirCoolingConfig(extraGenerators.reactorAllowAirCooling.get());
+        }
     }
 
     public static Collection<IMekanismConfig> getConfigs() {

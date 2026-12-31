@@ -27,6 +27,7 @@ public class ExtraGeneratorsConfig extends BaseMekanismConfig {
     public final CachedIntValue reactorWaterPerInjection;
     public final CachedLongValue reactorSteamPerInjection;
     public final CachedBooleanValue reactorRequireBurningForSteam;
+    public final CachedBooleanValue reactorAllowAirCooling;
 
     public final CachedLongValue hohlraumMaxGas;
     public final CachedLongValue hohlraumFillRate;
@@ -61,6 +62,8 @@ public class ExtraGeneratorsConfig extends BaseMekanismConfig {
                 .defineInRange("poloniumPerInjection", 100L * baseMaxFissile, 1, Long.MAX_VALUE / NaquadahReactorMultiblockData.MAX_INJECTION));
         reactorRequireBurningForSteam = CachedBooleanValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_REQUIRE_BURNING_FOR_STEAM.applyToBuilder(builder)
                 .define("requireBurningForSteam", true));
+        reactorAllowAirCooling = CachedBooleanValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_ALLOW_AIR_COOLING.applyToBuilder(builder)
+                .define("allowAirCooling", true));
         builder.pop();
 
         this.configSpec = builder.build();

@@ -29,7 +29,10 @@ public enum GenExtraConfigTranslations implements IConfigTranslation {
             "Amount of steam (mB) per injection rate that the naquadah reactor can store. Max = injectionRate * steamPerInjection"),
     SERVER_REACTOR_REQUIRE_BURNING_FOR_STEAM("server.reactor.require_burning_for_steam", "Require Burning For Steam",
             "When enabled, the naquadah reactor only produces steam while a reaction is actually burning. Disable to reproduce the original behavior "
-                    + "where residual casing heat keeps generating polonium containing steam after the fuel runs out.");
+                    + "where residual casing heat keeps generating polonium containing steam after the fuel runs out."),
+    SERVER_REACTOR_ALLOW_AIR_COOLING("server.reactor.allow_air_cooling", "Allow Air Cooling",
+            "When enabled, the naquadah reactor dissipates heat to the environment and passively generates power from that heat. Disable it to make the "
+                    + "reactor a purely water cooled machine.");
 
     private final String key;
     private final String title;
