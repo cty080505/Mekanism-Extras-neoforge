@@ -4,16 +4,20 @@ import com.jerry.genextras.common.GenExtraLang;
 import com.jerry.genextras.common.registries.GenExtraFluids;
 import com.jerry.mekextras.MekanismExtras;
 import com.jerry.mekextras.common.ExtraLang;
+import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
+import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
 import com.jerry.mekextras.common.registries.ExtraFluids;
 import com.jerry.mekmm.client.recipe_viewer.MoreMachineRecipeViewerRecipeType;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.client.recipe_viewer.jei.MekanismJEI;
+import mekanism.client.recipe_viewer.jei.RecipeRegistryHelper;
 import mekanism.client.recipe_viewer.type.RecipeViewerRecipeType;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -25,9 +29,11 @@ public class ExtrasJEI implements IModPlugin {
       return ResourceLocation.fromNamespaceAndPath("mekanism_extras", "jei_plugin");
    }
 
-   public void registerRecipes(IRecipeRegistration registration) {
-      if (MekanismJEI.shouldLoad()) {
-         registration.addIngredientInfo(
+    public void registerRecipes(IRecipeRegistration registration) {
+        if (MekanismJEI.shouldLoad()) {
+           RecipeRegistryHelper.register(registration, ExtrasRVRecipeType.NAQUADAH_REACTOR,
+                 NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes());
+           registration.addIngredientInfo(
             ExtraFluids.RICH_NAQUADAH_FUEL.asStack(1000),
             NeoForgeTypes.FLUID_STACK,
             new Component[]{ExtraLang.RECIPE_VIEWER_INFO_RICH_NAQUADAH_FUEL.translate()}
@@ -45,9 +51,12 @@ public class ExtrasJEI implements IModPlugin {
       }
    }
 
-   public void registerRecipeCatalysts(IRecipeCatalystRegistration registry) {
-      if (MekanismJEI.shouldLoad()) {
-         ExtraCatalystRegistryHelper.register(
+    public void registerRecipeCatalysts(IRecipeCatalystRegistration registry) {
+        if (MekanismJEI.shouldLoad()) {
+           //Mekanism's own helper is used here on purpose: the extras helper only registers the factory tiers,
+           //which the naquadah reactor's blocks are not part of.
+           mekanism.client.recipe_viewer.jei.CatalystRegistryHelper.register(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR);
+          ExtraCatalystRegistryHelper.register(
             registry,
             RecipeViewerRecipeType.ENRICHING,
             RecipeViewerRecipeType.CRUSHING,
@@ -86,7 +95,14 @@ public class ExtrasJEI implements IModPlugin {
                RecipeViewerRecipeType.PIGMENT_EXTRACTING,
                RecipeViewerRecipeType.PAINTING
             );
-         }
-      }
+       }
+    }
    }
+
+    public void registerCategories(IRecipeCategoryRegistration registry) {
+        if (MekanismJEI.shouldLoad()) {
+           registry.addRecipeCategories(new NaquadahReactorRecipeCategory(registry.getJeiHelpers().getGuiHelper(),
+                 ExtrasRVRecipeType.NAQUADAH_REACTOR));
+        }
+    }
 }
