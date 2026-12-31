@@ -8,7 +8,6 @@ import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.recipes.ingredients.ChemicalStackIngredient;
 import mekanism.api.recipes.ingredients.FluidStackIngredient;
 import mekanism.api.recipes.ingredients.creator.IngredientCreatorAccess;
-import mekanism.common.MekanismLang;
 import mekanism.common.util.text.BooleanStateDisplay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.Holder;
@@ -119,7 +118,6 @@ public record NaquadahReactorRecipeViewerRecipe(
      */
     public static List<Component> describeSettings(ExtraReactorSettings.Settings settings) {
         List<Component> lines = new ArrayList<>();
-        lines.add(MekanismLang.STATUS.translate(EnumColor.BRIGHT_GREEN, BooleanStateDisplay.ActiveDisabled.of(true)));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolantFluid())));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(settings.coolantOutput())));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_AIR_COOLING.translateColored(EnumColor.DARK_GREEN, BooleanStateDisplay.OnOff.of(settings.airCoolingEnabled())));
