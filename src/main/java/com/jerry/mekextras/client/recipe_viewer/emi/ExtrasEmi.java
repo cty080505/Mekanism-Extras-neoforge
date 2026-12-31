@@ -37,18 +37,17 @@ public class ExtrasEmi implements EmiPlugin {
    }
 
    private void addCategories(EmiRegistry registry) {
-      if (!MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
+      if (MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
          //The naquadah reactor's blocks only exist when Mekanism Generators is loaded.
-         return;
+         //The map overload is used on purpose: the list overload requires the recipe to implement INamedRVRecipe,
+         //which lives in a client only package and would keep this class from being loaded on the server.
+         Map<ResourceLocation, NaquadahReactorRecipeViewerRecipe> reactorRecipes = new LinkedHashMap<>();
+         for (NaquadahReactorRecipeViewerRecipe recipe : NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes()) {
+            reactorRecipes.put(recipe.id(), recipe);
+         }
+         MekanismEmi.addCategoryAndRecipes(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR,
+            NaquadahReactorEmiRecipe::new, reactorRecipes);
       }
-      //The map overload is used on purpose: the list overload requires the recipe to implement INamedRVRecipe,
-      //which lives in a client only package and would keep this class from being loaded on the server.
-      Map<ResourceLocation, NaquadahReactorRecipeViewerRecipe> reactorRecipes = new LinkedHashMap<>();
-      for (NaquadahReactorRecipeViewerRecipe recipe : NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes()) {
-         reactorRecipes.put(recipe.id(), recipe);
-      }
-      MekanismEmi.addCategoryAndRecipes(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR,
-         NaquadahReactorEmiRecipe::new, reactorRecipes);
       registry.addRecipe(
          new EmiInfoRecipe(
             List.of(EmiStack.of((Fluid)ExtraFluids.RICH_NAQUADAH_FUEL.value())),

@@ -1,5 +1,6 @@
 package com.jerry.mekextras.client.recipe_viewer.jei;
 
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
 import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
 import com.mojang.serialization.Codec;
@@ -41,7 +42,8 @@ public class NaquadahReactorRecipeCategory extends BaseRecipeCategory<NaquadahRe
 
     public NaquadahReactorRecipeCategory(IGuiHelper helper, IRecipeViewerRecipeType<NaquadahReactorRecipeViewerRecipe> recipeType) {
         super(helper, recipeType);
-        addElement(new GuiInnerScreen(this, 45, 17, 105, 56, NaquadahReactorRecipeViewerRecipe::describeSettings).spacing(1));
+        ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
+        addElement(new GuiInnerScreen(this, 45, 17, 105, 56, () -> NaquadahReactorRecipeViewerRecipe.describeSettings(settings)).spacing(1));
         coolantTank = addElement(GuiFluidGauge.getDummy(GaugeType.STANDARD, this, 6, 13));
         fuelTank = addElement(GuiChemicalGauge.getDummy(GaugeType.STANDARD, this, 25, 13));
         outputTank = addElement(GuiChemicalGauge.getDummy(GaugeType.STANDARD, this, 152, 13));

@@ -9,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -84,12 +83,23 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
      */
     private static ExtraReactorSettings.Settings lastSynced;
 
-    public static void sendTo(ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new ExtraPacketSyncReactorSettings(ExtraReactorSettings.currentSettings()));
+    public static void sendTo(ServerPlayer player, ExtraReactorSettings.Settings settings) {
+        PacketDistributor.sendToPlayer(player, new ExtraPacketSyncReactorSettings(settings));
     }
 
-    public static void sendToAll() {
-        PacketDistributor.sendToAllPlayers(new ExtraPacketSyncReactorSettings(ExtraReactorSettings.currentSettings()));
+    /**
+     * 把设置发给所有<b>不在同一个进程里</b>的玩家。
+     * <p>
+     * 单人游戏与局域网里的主机客户端都和服务端在同一个 JVM，共享同一份静态设置，
+     * 发包没有意义；局域网里的其他玩家和专用服务器上的玩家则必须收到。
+     */
+    public static void sendToRemotePlayers(MinecraftServer server) {
+        ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!isLocalConnection(player)) {
+                sendTo(player, settings);
+            }
+        }
     }
 
     /**
@@ -99,37 +109,36 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
      * 就已经拿到了设置，页面显示的才是脚本配置而不是默认值。
      */
     public static void onDatapackSync(OnDatapackSyncEvent event) {
-        MinecraftServer server = event.getPlayerList().getServer();
-        if (isSingleplayer(server)) {
-            //In singleplayer the client shares the server's static state, so there is nothing to send.
-            return;
-        }
-        event.getRelevantPlayers().forEach(ExtraPacketSyncReactorSettings::sendTo);
+        ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
+        lastSynced = settings;
+        event.getRelevantPlayers().filter(player -> !isLocalConnection(player)).forEach(player -> sendTo(player, settings));
     }
 
     /**
      * 每秒检查一次设置有没有变。变了就重新广播，这样脚本改完设置之后客户端不用重进游戏。
      */
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (isSingleplayer(event.getServer())) {
-            //In singleplayer the client shares the server's static state, so there is nothing to send.
-            return;
-        }
         if (event.getServer().getTickCount() % 20 != 0) {
             return;
         }
         ExtraReactorSettings.Settings current = ExtraReactorSettings.currentSettings();
         if (!current.equals(lastSynced)) {
             lastSynced = current;
-            sendToAll();
+            sendToRemotePlayers(event.getServer());
         }
     }
 
     /**
-     * 单人游戏里客户端与服务端在同一个进程，共享同一份静态设置，发包没有意义。
+     * 判断这个连接是不是进程内的内存连接。
+     * <p>
+     * 单人游戏与局域网里的主机客户端都是内存连接，它们和服务端在同一个 JVM 里，
+     * 共享同一份静态设置，发包没有意义。
+     * <p>
+     * 注意不能用 {@code MinecraftServer.isSingleplayer()}：集成服务端即使开了局域网
+     * 也会返回 true，但局域网里的其他玩家在另一个 JVM 里，必须收到设置。
      */
-    private static boolean isSingleplayer(MinecraftServer server) {
-        return server != null && server.isSingleplayer();
+    private static boolean isLocalConnection(ServerPlayer player) {
+        return player.connection != null && player.connection.getConnection().isMemoryConnection();
     }
 
     @NotNull

@@ -518,7 +518,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         return MekanismUtils.redstoneLevelFromContents(fuelTank.getStored(), fuelTank.getCapacity());
     }
 
-    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
+    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled (ignored when air cooling is disabled)")
     public int getMinInjectionRate(boolean active) {
       double k = effectiveWaterRatio(active);
       double caseAirConductivity = effectiveAirConductivity();
@@ -534,24 +534,32 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
       return Math.min(MAX_INJECTION, 2 * Mth.ceil(aMin / 2D));
     }
 
-    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
+    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled (ignored when air cooling is disabled)")
     public double getMaxPlasmaTemperature(boolean active) {
       double k = effectiveWaterRatio(active);
       double caseAirConductivity = effectiveAirConductivity();
       long injectionRate = Math.max(this.injectionRate, lastBurned);
+      if (k + caseAirConductivity <= 0) {
+         //Neither water nor air can carry the heat away, so there is no stable temperature.
+         return 0;
+      }
       return injectionRate * getEffectiveEnergyPerFuel() / plasmaCaseConductivity *
               (plasmaCaseConductivity + k + caseAirConductivity) / (k + caseAirConductivity);
     }
 
-    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
+    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled (ignored when air cooling is disabled)")
     public double getMaxCasingTemperature(boolean active) {
       double k = effectiveWaterRatio(active);
       long injectionRate = Math.max(this.injectionRate, lastBurned);
+      if (k + effectiveAirConductivity() <= 0) {
+         //Neither water nor air can carry the heat away, so there is no stable temperature.
+         return 0;
+      }
       return getEffectiveEnergyPerFuel() * injectionRate
               / (k + effectiveAirConductivity());
     }
 
-    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
+    @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled (ignored when air cooling is disabled)")
     public double getIgnitionTemperature(boolean active) {
       double k = effectiveWaterRatio(active);
       double caseAirConductivity = effectiveAirConductivity();

@@ -109,9 +109,15 @@ public record NaquadahReactorRecipeViewerRecipe(
      * 描述当前反应堆的设置，用于配方查看器的状态面板。
      * <p>
      * 面板上的数字必须是真实配置，不能是占位值 —— 否则玩家会把示意值当成实际值。
+     * <p>
+     * 这里用的是<b>调用时</b>的设置快照，而不是实时读取。配方查看器只在建立页面时注册一次配方，
+     * 配方罐里的内容也是那时的快照，所以面板必须同源 —— 否则同一页面上会出现
+     * 「面板写着新冷却液、罐子里却画着旧冷却液」的自相矛盾。
+     * 改了脚本之后需要重进游戏才能看到新的页面。
+     *
+     * @param settings 要描述的设置快照
      */
-    public static List<Component> describeSettings() {
-        ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
+    public static List<Component> describeSettings(ExtraReactorSettings.Settings settings) {
         List<Component> lines = new ArrayList<>();
         lines.add(MekanismLang.STATUS.translate(EnumColor.BRIGHT_GREEN, BooleanStateDisplay.ActiveDisabled.of(true)));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolantFluid())));
@@ -126,7 +132,16 @@ public record NaquadahReactorRecipeViewerRecipe(
      */
     private static Component fluidName(String id) {
         Fluid fluid = fluid(id);
-        return fluid == null ? Component.literal(id == null ? "?" : id) : Component.translatable(fluid.getFluidType().getDescriptionId());
+        if (fluid == null) {
+            return Component.literal(id == null ? "?" : id);
+        }
+        String descriptionId = fluid.getFluidType().getDescriptionId();
+        if (descriptionId.startsWith("fluid_type.")) {
+            //A fluid type without its own description id falls back to the raw key, so use the block style id instead.
+            ResourceLocation location = BuiltInRegistries.FLUID.getKey(fluid);
+            descriptionId = location == null ? descriptionId : "block." + location.getNamespace() + "." + location.getPath();
+        }
+        return Component.translatable(descriptionId);
     }
 
     /**

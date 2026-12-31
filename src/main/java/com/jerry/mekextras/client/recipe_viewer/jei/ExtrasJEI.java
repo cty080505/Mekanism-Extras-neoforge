@@ -30,9 +30,12 @@ public class ExtrasJEI implements IModPlugin {
    }
 
     public void registerRecipes(IRecipeRegistration registration) {
-        if (MekanismJEI.shouldLoad() && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
-           RecipeRegistryHelper.register(registration, ExtrasRVRecipeType.NAQUADAH_REACTOR,
-                 NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes());
+        if (MekanismJEI.shouldLoad()) {
+           if (MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
+              //The naquadah reactor's blocks only exist when Mekanism Generators is loaded.
+              RecipeRegistryHelper.register(registration, ExtrasRVRecipeType.NAQUADAH_REACTOR,
+                    NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes());
+           }
            registration.addIngredientInfo(
             ExtraFluids.RICH_NAQUADAH_FUEL.asStack(1000),
             NeoForgeTypes.FLUID_STACK,
@@ -52,10 +55,12 @@ public class ExtrasJEI implements IModPlugin {
    }
 
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registry) {
-        if (MekanismJEI.shouldLoad() && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
-           //Mekanism's own helper is used here on purpose: the extras helper only registers the factory tiers,
-           //which the naquadah reactor's blocks are not part of.
-           mekanism.client.recipe_viewer.jei.CatalystRegistryHelper.register(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR);
+        if (MekanismJEI.shouldLoad()) {
+           if (MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
+              //Mekanism's own helper is used here on purpose: the extras helper only registers the factory tiers,
+              //which the naquadah reactor's blocks are not part of.
+              mekanism.client.recipe_viewer.jei.CatalystRegistryHelper.register(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR);
+           }
           ExtraCatalystRegistryHelper.register(
             registry,
             RecipeViewerRecipeType.ENRICHING,
