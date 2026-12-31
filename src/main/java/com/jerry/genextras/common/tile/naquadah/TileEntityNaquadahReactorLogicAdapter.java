@@ -3,6 +3,7 @@ package com.jerry.genextras.common.tile.naquadah;
 import com.jerry.genextras.common.content.naquadah.NaquadahReactorMultiblockData;
 import com.jerry.genextras.common.registries.GenExtraBlocks;
 import com.jerry.genextras.common.registries.GenExtraDataComponents;
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.ByteBuf;
 import mekanism.api.SerializationConstants;
@@ -83,9 +84,10 @@ public class TileEntityNaquadahReactorLogicAdapter extends TileEntityNaquadahRea
         }
         NaquadahReactorMultiblockData multiblock = getMultiblock();
         if (multiblock.isFormed()) {
+            boolean waterCooled = resolveActiveCooled(activeCooled);
             return switch (logicType) {
-                case READY -> multiblock.getLastPlasmaTemp() >= multiblock.getIgnitionTemperature(activeCooled);
-                case CAPACITY -> multiblock.getLastPlasmaTemp() >= multiblock.getMaxPlasmaTemperature(activeCooled);
+                case READY -> multiblock.getLastPlasmaTemp() >= multiblock.getIgnitionTemperature(waterCooled);
+                case CAPACITY -> multiblock.getLastPlasmaTemp() >= multiblock.getMaxPlasmaTemperature(waterCooled);
                 case DEPLETED -> {
                     if (multiblock.fuelTank.isEmpty()) {
                         int injectionPortion = multiblock.getInjectionRate() / 2;
@@ -134,6 +136,18 @@ public class TileEntityNaquadahReactorLogicAdapter extends TileEntityNaquadahRea
         markForSave();
     }
 
+    /**
+     * 解析「是否按水冷假设计算阈值」。
+     * <p>
+     * 空冷被禁用时反应堆只剩水冷一种工作方式，所以无论适配器怎么设置都按水冷计算。
+     *
+     * @param activeCooled 适配器自身的设置
+     * @return 实际用于计算阈值的水冷假设
+     */
+    public static boolean resolveActiveCooled(boolean activeCooled) {
+        return activeCooled || !ExtraReactorSettings.getAirCoolingEnabled();
+    }
+
     @Override
     public void previousMode() {
         //We only have two modes just flip it
@@ -142,7 +156,7 @@ public class TileEntityNaquadahReactorLogicAdapter extends TileEntityNaquadahRea
 
     @ComputerMethod(nameOverride = "isActiveCooledLogic")
     public boolean isActiveCooled() {
-        return activeCooled;
+        return resolveActiveCooled(activeCooled);
     }
 
     @Override

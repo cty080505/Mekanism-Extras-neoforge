@@ -374,11 +374,15 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         lastEnvironmentLoss = heatTransfer.environmentTransfer();
         lastTransferLoss = heatTransfer.adjacentTransfer();
 
-        //Passive energy generation
-        double caseAirHeat = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get() * (lastCaseTemperature - biomeAmbientTemp);
-        if (Math.abs(caseAirHeat) > HeatAPI.EPSILON) {
-            heatCapacitor.handleHeat(-caseAirHeat);
-            energyContainer.insert(MathUtils.clampToLong(caseAirHeat * GeneratorsExtraConfig.extraGenerators.reactorThermocoupleEfficiency.get()), Action.EXECUTE, AutomationType.INTERNAL);
+        //Passive energy generation. When air cooling is disabled the case no longer sheds heat to the environment,
+        //which also means the thermocouple has nothing to convert into power. Both halves have to be disabled
+        //together, otherwise the reactor would still bleed its heat away without getting any power for it.
+        if (ExtraReactorSettings.getAirCoolingEnabled()) {
+            double caseAirHeat = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get() * (lastCaseTemperature - biomeAmbientTemp);
+            if (Math.abs(caseAirHeat) > HeatAPI.EPSILON) {
+                heatCapacitor.handleHeat(-caseAirHeat);
+                energyContainer.insert(MathUtils.clampToLong(caseAirHeat * GeneratorsExtraConfig.extraGenerators.reactorThermocoupleEfficiency.get()), Action.EXECUTE, AutomationType.INTERNAL);
+            }
         }
     }
 
