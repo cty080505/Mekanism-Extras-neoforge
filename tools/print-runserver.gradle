@@ -1,0 +1,28 @@
+// Gradle init script that dumps the exact java command line the runServer task uses.
+// The dump is what lets the fast test scripts start the dev server without Gradle.
+//
+// Run it through tools/bootstrap.ps1, or manually:
+//   gradlew -I tools/print-runserver.gradle printRunServer
+
+allprojects {
+    tasks.register('printRunServer') {
+        doLast {
+            def t = tasks.findByName('runServer')
+            if (t == null) {
+                println 'NO_RUNSERVER'
+                return
+            }
+            def out = new File(project.projectDir, 'tools/runserver.json')
+            out.text = groovy.json.JsonOutput.toJson([
+                    main    : t.mainClass.get(),
+                    cp      : t.classpath.files.collect { it.absolutePath },
+                    args    : t.args,
+                    jvmArgs : t.jvmArgs,
+                    sysProps: t.systemProperties,
+                    working : t.workingDir.absolutePath,
+                    env     : t.environment
+            ])
+            println "WROTE " + out.absolutePath
+        }
+    }
+}

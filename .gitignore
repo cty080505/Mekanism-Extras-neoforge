@@ -30,3 +30,12 @@ Thumbs.db
 # Local
 /repo/
 /local_libs/
+
+# fast test tool output, machine specific
+tools/runserver.json
+tools/sources.txt
+tools/javac.log
+tools/*.fast.log
+tools/*.fast.err.log
+tools/lombok-stub/classes/
+tools/lombok-stub/lombok-stub.jar
