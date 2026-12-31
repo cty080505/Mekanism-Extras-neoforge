@@ -3,7 +3,10 @@ package com.jerry.mekextras.client.recipe_viewer.emi;
 import com.jerry.genextras.common.GenExtraLang;
 import com.jerry.genextras.common.registries.GenExtraFluids;
 import com.jerry.mekextras.MekanismExtras;
+import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
+import com.jerry.mekextras.client.recipe_viewer.emi.recipe.NaquadahReactorEmiRecipe;
 import com.jerry.mekextras.common.ExtraLang;
+import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
 import com.jerry.mekextras.common.integration.mekaf.registries.ExtraAdvancedFactoryBlocks;
 import com.jerry.mekextras.common.integration.mekmm.registries.ExtraMoreMachineBlocks;
 import com.jerry.mekextras.common.registries.ExtraBlocks;
@@ -15,7 +18,10 @@ import dev.emi.emi.api.EmiRegistry;
 import dev.emi.emi.api.recipe.EmiInfoRecipe;
 import dev.emi.emi.api.stack.EmiStack;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import mekanism.client.recipe_viewer.emi.MekanismEmi;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
 
 @EmiEntrypoint
@@ -31,6 +37,14 @@ public class ExtrasEmi implements EmiPlugin {
    }
 
    private void addCategories(EmiRegistry registry) {
+      //The map overload is used on purpose: the list overload requires the recipe to implement INamedRVRecipe,
+      //which lives in a client only package and would keep this class from being loaded on the server.
+      Map<ResourceLocation, NaquadahReactorRecipeViewerRecipe> reactorRecipes = new LinkedHashMap<>();
+      for (NaquadahReactorRecipeViewerRecipe recipe : NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes()) {
+         reactorRecipes.put(recipe.id(), recipe);
+      }
+      MekanismEmi.addCategoryAndRecipes(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR,
+         NaquadahReactorEmiRecipe::new, reactorRecipes);
       registry.addRecipe(
          new EmiInfoRecipe(
             List.of(EmiStack.of((Fluid)ExtraFluids.RICH_NAQUADAH_FUEL.value())),
