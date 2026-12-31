@@ -335,17 +335,51 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
       return fuelBurned;
    }
 
-   /**
-    * 当前每 mB 燃料实际提供的能量。基础值来自配置，乘上脚本设定的全局倍率与该燃料自身的倍率。
-    */
-   private double getEffectiveEnergyPerFuel() {
+    /**
+     * 当前每 mB 燃料实际提供的能量。基础值来自配置，乘上脚本设定的全局倍率与该燃料自身的倍率。
+     */
+    private double getEffectiveEnergyPerFuel() {
       double base = GeneratorsExtraConfig.extraGenerators.energyPerReactorFuel.get();
       ChemicalStack fuel = fuelTank.getStack();
       if (!fuel.isEmpty()) {
          base *= ExtraReactorSettings.getFuelEnergyMultiplier(fuel.getChemical());
       }
       return base * ExtraReactorSettings.getEnergyMultiplier();
-   }
+    }
+
+    /**
+     * 计算温度与发电量预测时使用的<b>水冷比例</b>。
+     * <p>
+     * 空冷被禁用时反应堆只剩水冷一种散热方式，所以不管调用方假设的是哪种冷却，
+     * 都必须按水冷计算 —— 否则分母会变成 0，预测值直接发散。
+     *
+     * @param active 调用方假设的是水冷还是空冷
+     * @return 有效的水冷比例
+     */
+    public static double effectiveWaterRatio(boolean active) {
+       if (!ExtraReactorSettings.getAirCoolingEnabled()) {
+          return GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get();
+       }
+       return active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+    }
+
+    /**
+     * 计算温度与发电量预测时使用的<b>空气导热系数</b>。
+     * <p>
+     * 空冷被禁用时外壳不再向环境散热，空气这一路导热系数必须是 0。
+     */
+    public static double effectiveAirConductivity() {
+       return ExtraReactorSettings.getAirCoolingEnabled()
+              ? GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get()
+              : 0;
+    }
+
+    /**
+     * 当前是否还会进行被动发电。空冷被禁用时外壳不再向环境散热，热电偶也就没有热源了。
+     */
+    public static boolean passiveGenerationEnabled() {
+       return ExtraReactorSettings.getAirCoolingEnabled();
+    }
 
     private void transferHeat() {
         //Transfer from plasma to casing
@@ -486,8 +520,8 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public int getMinInjectionRate(boolean active) {
-      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      double k = effectiveWaterRatio(active);
+      double caseAirConductivity = effectiveAirConductivity();
       double energyPerFuel = getEffectiveEnergyPerFuel();
      double aMin = burnTemperature * burnRatio * plasmaCaseConductivity * (k + caseAirConductivity) /
              (energyPerFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) -
@@ -502,8 +536,8 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getMaxPlasmaTemperature(boolean active) {
-      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      double k = effectiveWaterRatio(active);
+      double caseAirConductivity = effectiveAirConductivity();
       long injectionRate = Math.max(this.injectionRate, lastBurned);
       return injectionRate * getEffectiveEnergyPerFuel() / plasmaCaseConductivity *
               (plasmaCaseConductivity + k + caseAirConductivity) / (k + caseAirConductivity);
@@ -511,22 +545,26 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getMaxCasingTemperature(boolean active) {
-      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
+      double k = effectiveWaterRatio(active);
       long injectionRate = Math.max(this.injectionRate, lastBurned);
       return getEffectiveEnergyPerFuel() * injectionRate
-              / (k + GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get());
+              / (k + effectiveAirConductivity());
     }
 
     @ComputerMethod(methodDescription = "true -> water cooled, false -> air cooled")
     public double getIgnitionTemperature(boolean active) {
-      double k = active ? GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() : 0;
-      double caseAirConductivity = GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get();
+      double k = effectiveWaterRatio(active);
+      double caseAirConductivity = effectiveAirConductivity();
       double energyPerFusionFuel = getEffectiveEnergyPerFuel();
         return burnTemperature * energyPerFusionFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) /
                 (energyPerFusionFuel * burnRatio * (plasmaCaseConductivity + k + caseAirConductivity) - plasmaCaseConductivity * (k + caseAirConductivity));
     }
 
     public long getPassiveGeneration(boolean active, boolean current) {
+        if (!passiveGenerationEnabled()) {
+            //Without air cooling the case does not shed heat to the environment, so the thermocouple has nothing to convert.
+            return 0;
+        }
         double temperature = current ? getLastCaseTemp() : getMaxCasingTemperature(active);
         return MathUtils.clampToLong(GeneratorsExtraConfig.extraGenerators.reactorThermocoupleEfficiency.get() *
                 GeneratorsExtraConfig.extraGenerators.reactorCasingThermalConductivity.get() * temperature);

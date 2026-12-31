@@ -8,6 +8,10 @@ import net.minecraft.Util;
 @NothingNullByDefault
 public enum GenExtraLang implements ILangEntry {
     NAQUADAH_REACTOR("reactor", "naquadah_reactor"),
+    NAQUADAH_REACTOR_COOLANT("reactor", "coolant"),
+    NAQUADAH_REACTOR_OUTPUT("reactor", "output"),
+    NAQUADAH_REACTOR_AIR_COOLING("reactor", "air_cooling"),
+    NAQUADAH_REACTOR_FUEL_COUNT("reactor", "fuel_count"),
 
     //JEI
     RECIPE_VIEWER_INFO_POLONIUM_CONTAINING_SOLUTION("info", "jei.polonium_containing_solution"),

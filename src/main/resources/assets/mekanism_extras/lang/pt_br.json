@@ -222,6 +222,10 @@
   "gui.mekanism_extras.energy_consumption": "Consumo: %1$s",
 
   "reactor.mekanism_extras.naquadah_reactor": "Reator de Naquada",
+  "reactor.mekanism_extras.coolant": "Refrigerante",
+  "reactor.mekanism_extras.output": "Saída",
+  "reactor.mekanism_extras.air_cooling": "Resfriamento a Ar",
+  "reactor.mekanism_extras.fuel_count": "Combustíveis Utilizáveis",
   "reactor.mekanism_extras.stats.pcs_production": "Produção de VCP: %1$s mB/t",
   "description.mekanism_extras.naquadah_reactor_casing": "Estrutura à prova de radiação que pode ser usada no multibloco do Reator de Naquada.",
   "description.mekanism_extras.naquadah_reactor_port": "Um bloco de estrutura à prova de radiação capaz de gerenciar a transferência química e de energia do Reator de Naquada.",

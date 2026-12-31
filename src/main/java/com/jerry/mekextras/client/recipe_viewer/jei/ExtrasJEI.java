@@ -30,7 +30,7 @@ public class ExtrasJEI implements IModPlugin {
    }
 
     public void registerRecipes(IRecipeRegistration registration) {
-        if (MekanismJEI.shouldLoad()) {
+        if (MekanismJEI.shouldLoad() && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
            RecipeRegistryHelper.register(registration, ExtrasRVRecipeType.NAQUADAH_REACTOR,
                  NaquadahReactorRecipeViewerRecipe.getNaquadahReactorRecipes());
            registration.addIngredientInfo(
@@ -52,7 +52,7 @@ public class ExtrasJEI implements IModPlugin {
    }
 
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registry) {
-        if (MekanismJEI.shouldLoad()) {
+        if (MekanismJEI.shouldLoad() && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
            //Mekanism's own helper is used here on purpose: the extras helper only registers the factory tiers,
            //which the naquadah reactor's blocks are not part of.
            mekanism.client.recipe_viewer.jei.CatalystRegistryHelper.register(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR);
@@ -100,7 +100,7 @@ public class ExtrasJEI implements IModPlugin {
    }
 
     public void registerCategories(IRecipeCategoryRegistration registry) {
-        if (MekanismJEI.shouldLoad()) {
+        if (MekanismJEI.shouldLoad() && MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
            registry.addRecipeCategories(new NaquadahReactorRecipeCategory(registry.getJeiHelpers().getGuiHelper(),
                  ExtrasRVRecipeType.NAQUADAH_REACTOR));
         }

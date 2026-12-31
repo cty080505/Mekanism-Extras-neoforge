@@ -1,6 +1,5 @@
 package com.jerry.mekextras.client.recipe_viewer.jei;
 
-import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
 import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
 import com.mojang.serialization.Codec;
@@ -15,15 +14,12 @@ import mekanism.client.gui.element.gauge.GuiFluidGauge;
 import mekanism.client.gui.element.gauge.GuiGauge;
 import mekanism.client.recipe_viewer.jei.BaseRecipeCategory;
 import mekanism.client.recipe_viewer.type.IRecipeViewerRecipeType;
-import mekanism.common.util.text.EnergyDisplay;
-import mekanism.common.util.text.TextUtils;
 import mezz.jei.api.helpers.ICodecHelper;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeIngredientRole;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,13 +41,7 @@ public class NaquadahReactorRecipeCategory extends BaseRecipeCategory<NaquadahRe
 
     public NaquadahReactorRecipeCategory(IGuiHelper helper, IRecipeViewerRecipeType<NaquadahReactorRecipeViewerRecipe> recipeType) {
         super(helper, recipeType);
-        addElement(new GuiInnerScreen(this, 45, 17, 105, 56, () -> List.of(
-                mekanism.common.MekanismLang.STATUS.translate(mekanism.api.text.EnumColor.BRIGHT_GREEN, mekanism.common.util.text.BooleanStateDisplay.ActiveDisabled.of(true)),
-                mekanism.generators.common.GeneratorsLang.GAS_BURN_RATE.translate(0),
-                mekanism.generators.common.GeneratorsLang.FISSION_HEATING_RATE.translate(0),
-                mekanism.common.MekanismLang.TEMPERATURE.translate(mekanism.api.text.EnumColor.BRIGHT_GREEN, "0 K"),
-                mekanism.generators.common.GeneratorsLang.REACTOR_PASSIVE_RATE.translate(EnergyDisplay.of(0))
-        )).spacing(1));
+        addElement(new GuiInnerScreen(this, 45, 17, 105, 56, NaquadahReactorRecipeViewerRecipe::describeSettings).spacing(1));
         coolantTank = addElement(GuiFluidGauge.getDummy(GaugeType.STANDARD, this, 6, 13));
         fuelTank = addElement(GuiChemicalGauge.getDummy(GaugeType.STANDARD, this, 25, 13));
         outputTank = addElement(GuiChemicalGauge.getDummy(GaugeType.STANDARD, this, 152, 13));

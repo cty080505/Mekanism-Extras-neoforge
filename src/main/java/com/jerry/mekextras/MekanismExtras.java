@@ -65,7 +65,7 @@ public class MekanismExtras implements IModModule {
         ExtraConfig.registerConfigs(modContainer);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
-        NeoForge.EVENT_BUS.addListener(ExtraPacketSyncReactorSettings::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(ExtraPacketSyncReactorSettings::onDatapackSync);
         NeoForge.EVENT_BUS.addListener(ExtraPacketSyncReactorSettings::onServerTick);
         modEventBus.addListener(ExtraCapabilities::registerCapabilities);
         modEventBus.addListener(this::commonSetup);

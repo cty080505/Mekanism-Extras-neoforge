@@ -3,10 +3,12 @@ package com.jerry.mekextras.common.network.to_client;
 import com.jerry.mekextras.MekanismExtras;
 import com.jerry.mekextras.api.ExtraReactorSettings;
 import mekanism.common.network.IMekanismPacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -91,18 +93,28 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
     }
 
     /**
-     * 玩家加入时把当前设置发过去。
+     * 玩家加入或执行 /reload 时把当前设置发过去。
+     * <p>
+     * 这个事件在 tag 与配方包<b>之前</b>触发，所以客户端在开始构建配方查看器之前
+     * 就已经拿到了设置，页面显示的才是脚本配置而不是默认值。
      */
-    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            sendTo(player);
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        MinecraftServer server = event.getPlayerList().getServer();
+        if (isSingleplayer(server)) {
+            //In singleplayer the client shares the server's static state, so there is nothing to send.
+            return;
         }
+        event.getRelevantPlayers().forEach(ExtraPacketSyncReactorSettings::sendTo);
     }
 
     /**
      * 每秒检查一次设置有没有变。变了就重新广播，这样脚本改完设置之后客户端不用重进游戏。
      */
     public static void onServerTick(ServerTickEvent.Post event) {
+        if (isSingleplayer(event.getServer())) {
+            //In singleplayer the client shares the server's static state, so there is nothing to send.
+            return;
+        }
         if (event.getServer().getTickCount() % 20 != 0) {
             return;
         }
@@ -111,6 +123,13 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
             lastSynced = current;
             sendToAll();
         }
+    }
+
+    /**
+     * 单人游戏里客户端与服务端在同一个进程，共享同一份静态设置，发包没有意义。
+     */
+    private static boolean isSingleplayer(MinecraftServer server) {
+        return server != null && server.isSingleplayer();
     }
 
     @NotNull

@@ -1,16 +1,20 @@
 package com.jerry.mekextras.common.recipe_viewer.recipe;
 
 import com.jerry.mekextras.api.ExtraReactorSettings;
+import com.jerry.genextras.common.GenExtraLang;
+import mekanism.api.text.EnumColor;
 import mekanism.api.chemical.Chemical;
 import mekanism.api.chemical.ChemicalStack;
 import mekanism.api.recipes.ingredients.ChemicalStackIngredient;
 import mekanism.api.recipes.ingredients.FluidStackIngredient;
 import mekanism.api.recipes.ingredients.creator.IngredientCreatorAccess;
+import mekanism.common.MekanismLang;
+import mekanism.common.util.text.BooleanStateDisplay;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
-import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -88,7 +92,7 @@ public record NaquadahReactorRecipeViewerRecipe(
     /**
      * 当前所有可用的燃料 id —— 内置燃料加上脚本注册的燃料，去掉被禁用的。
      */
-    private static Set<String> availableFuels() {
+    public static Set<String> availableFuels() {
         Set<String> fuels = new LinkedHashSet<>();
         if (!ExtraReactorSettings.isFuelDisabled(BUILT_IN_FUEL)) {
             fuels.add(BUILT_IN_FUEL);
@@ -99,6 +103,38 @@ public record NaquadahReactorRecipeViewerRecipe(
             }
         }
         return fuels;
+    }
+
+    /**
+     * 描述当前反应堆的设置，用于配方查看器的状态面板。
+     * <p>
+     * 面板上的数字必须是真实配置，不能是占位值 —— 否则玩家会把示意值当成实际值。
+     */
+    public static List<Component> describeSettings() {
+        ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
+        List<Component> lines = new ArrayList<>();
+        lines.add(MekanismLang.STATUS.translate(EnumColor.BRIGHT_GREEN, BooleanStateDisplay.ActiveDisabled.of(true)));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolantFluid())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(settings.coolantOutput())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_AIR_COOLING.translateColored(EnumColor.DARK_GREEN, BooleanStateDisplay.OnOff.of(settings.airCoolingEnabled())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_FUEL_COUNT.translateColored(EnumColor.BRIGHT_GREEN, availableFuels().size()));
+        return lines;
+    }
+
+    /**
+     * 流体 id 对应的显示名。
+     */
+    private static Component fluidName(String id) {
+        Fluid fluid = fluid(id);
+        return fluid == null ? Component.literal(id == null ? "?" : id) : Component.translatable(fluid.getFluidType().getDescriptionId());
+    }
+
+    /**
+     * 化学品 id 对应的显示名。
+     */
+    private static Component chemicalName(String id) {
+        Chemical chemical = chemical(id);
+        return chemical == null ? Component.literal(id == null ? "?" : id) : Component.translatable(chemical.getTranslationKey());
     }
 
     @Nullable

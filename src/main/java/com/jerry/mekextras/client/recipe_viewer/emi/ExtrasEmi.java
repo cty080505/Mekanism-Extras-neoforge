@@ -37,6 +37,10 @@ public class ExtrasEmi implements EmiPlugin {
    }
 
    private void addCategories(EmiRegistry registry) {
+      if (!MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
+         //The naquadah reactor's blocks only exist when Mekanism Generators is loaded.
+         return;
+      }
       //The map overload is used on purpose: the list overload requires the recipe to implement INamedRVRecipe,
       //which lives in a client only package and would keep this class from being loaded on the server.
       Map<ResourceLocation, NaquadahReactorRecipeViewerRecipe> reactorRecipes = new LinkedHashMap<>();
