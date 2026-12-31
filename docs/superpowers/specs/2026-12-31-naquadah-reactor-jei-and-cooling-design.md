@@ -27,6 +27,42 @@ JEI 对每个 category 的 INPUT / OUTPUT 槽位做自动索引，这就是「�
 
 结论：只有把反应堆注册成一个 JEI recipe category，才能让这两个查询有结果。
 
+### 「真配方」能解决一部分查询，但解决不了反应堆本身
+
+数据包里的 Mekanism 配方会被 JEI 自动索引，不需要任何额外代码。所以凡是能写成真配方的产出/消耗，JEI 天然可查。
+
+但**反应堆是运行时设备**：它的冷却液消耗与产出由脚本设定，不是数据包配方，JEI 不会自动认它。因此：
+
+| 查询目标 | 由真配方解决？ |
+|---|---|
+| `kubejs:rich_naquadah_polonium_mixture`（化学品）合成方式 | ✓ 化学灌注器配方 |
+| `kubejs:rich_naquadah_polonium_mixture`（化学品）用途 | ✓ 回旋式冷凝机配方（它是输入） |
+| `kubejs:rich_naquadah_polonium_mixture`（流体）合成方式 | ✓ 回旋式冷凝机配方 |
+| `kubejs:naquadah`（冷却液产出）合成方式 | ❌ 需反应堆的 JEI 类别 |
+| 冷却液流体形态的用途 | ❌ 需反应堆的 JEI 类别 |
+
+所以**真配方和 JEI 类别是互补的，两条都要**。
+
+### 化学灌注机只能输出化学品
+
+`mekanism:chemical_infusing` 的输出类型被硬编码为 `ChemicalStack`（`ChemicalChemicalToChemicalRecipe.getOutput()`，`mekanism/api/recipes/ChemicalChemicalToChemicalRecipe.java:50`），机器本身也只有三个**化学品**罐（`leftTank` / `rightTank` / `centerTank`，`TileEntityChemicalInfuser.java:71-77`），没有流体罐。
+
+穷举 Mekanism 1.21.1 全部 26 个配方类型，输出可能是 `FluidStack` 的只有两处：
+
+- `mekanism:rotary` —— 化学品 ⇄ 流体，单进单出
+- `mekanism:evaporating` —— 流体 → 流体，单进单出
+
+**「化学品 + 化学品 → 流体」在纯原生 Mekanism 里无解。** 因此混合物的流体形态只能靠回旋式气液转换机（化学品→流体），与化学品形态之间形成两步链条。
+
+### 实际使用的化学品 id（已核对源码）
+
+| 名称 | id | 来源 |
+|---|---|---|
+| 富硅岩燃料 | `mekanism_extras:rich_naquadah_fuel` | `ExtraChemicalConstants.RICH_NAQUADAH_FUEL` |
+| 钋-208 | `mekanism_extras:polonium-208` | `ExtraChemicalConstants.POLONIUM208`（注意是**带连字符**的 `polonium-208`） |
+
+两者都同时注册了化学品形态和流体形态（`GenExtraChemicals` / `GenExtraFluids`），化学灌注机吃的是**化学品**形态。
+
 ### 模组已具备接入 recipe viewer 的基础
 
 - 已有 `@JeiPlugin` 类 `com.jerry.mekextras.client.recipe_viewer.jei.ExtrasJEI`
@@ -107,9 +143,20 @@ Mekanism 的 `mekanism.client.recipe_viewer.*` 全部是 public 类，**不需�
 | 只关被动发电 | 把 `thermocoupleEfficiency` 配成 0 | 零代码改动，但外壳照样向环境散热 |
 | 硬删空气分支 | 直接删掉 L377-382 | 不可逆 |
 
+### 混合物的获取方式：真配方（已选）
+
+`kubejs:rich_naquadah_polonium_mixture` 用**真配方**产出，而不是脚本直接凭空注册：
+
+- 化学品形态：化学灌注器（`mekanism:chemical_infusing`）—— 富硅岩燃料 + 钋-208 → 混合物
+- 流体形态：回旋式气液转换机（`mekanism:rotary`，冷凝方向）—— 混合物化学品 → 混合物流体
+
+化学灌注机**做不到**流体输出（见「背景事实」一节），所以流体形态必须经由回旋式气液转换机。改造模组的罐类型（流体罐 → 化学品罐）会波及所有反应堆逻辑与 API 兼容性，代价不成比例。
+
+好处：这两条配方让 JEI 自动索引，混合物的「合成方式」和「用途」不用额外代码就能查到。代价是配方必须用真实机器，不能靠脚本凭空造。
+
 ### 冷却液流体形态：由整合包脚本补（已选）
 
-在 `kubejs/startup_scripts/mekanism.js` 里给 `kubejs:rich_naquadah_polonium_mixture` 加流体形态，约 4 行。改造模组的罐类型（流体罐 → 化学品罐）会波及所有反应堆逻辑与 API 兼容性，代价不成比例。
+在 `kubejs/startup_scripts/mekanism.js` 里给 `kubejs:rich_naquadah_polonium_mixture` 注册流体形态（约 4 行）。**流体必须存在**，否则 rotary 配方的 `fluid_output` 引用不到它，配方加载会失败。
 
 ## 设计
 
@@ -303,7 +350,40 @@ if (ExtraReactorSettings.getAirCoolingEnabled()) {
 
 ### 5. 整合包侧改动
 
-**`kubejs/startup_scripts/mekanism.js`** —— 给 `kubejs:rich_naquadah_polonium_mixture` 补流体形态：
+#### 5.1 真配方（新增，让 JEI 自动索引）
+
+**① `kubejs/data/<ns>/recipe/chemical_infusing/polonium_mixture.json`** —— 化学品形态
+
+```json
+{
+  "type": "mekanism:chemical_infusing",
+  "left_input":  { "amount": 1, "chemical": "mekanism_extras:rich_naquadah_fuel" },
+  "right_input": { "amount": 1, "chemical": "mekanism_extras:polonium-208" },
+  "output":      { "amount": 1, "id": "kubejs:rich_naquadah_polonium_mixture" }
+}
+```
+
+字段名已对照 `MekanismRecipeSerializer.java:254-267` 与 datagen 产物 `data/mekanism/recipe/chemical_infusing/hydrogen_chloride.json` 核实：是 `left_input` / `right_input` / `output`，**不是** `output_right`。
+
+**② `kubejs/data/<ns>/recipe/rotary/polonium_mixture_fluid.json`** —— 流体形态
+
+```json
+{
+  "type": "mekanism:rotary",
+  "chemical_input": { "amount": 1, "chemical": "kubejs:rich_naquadah_polonium_mixture" },
+  "fluid_output":   { "amount": 1, "id": "kubejs:rich_naquadah_polonium_mixture" }
+}
+```
+
+`BasicRotaryRecipe` 有专门的单向构造器 `(ChemicalStackIngredient, FluidStack)`，`RotaryRecipeSerializer` 用 `NeoForgeExtraCodecs.withAlternative` 支持只写两个字段的 JSON。所以**不需要**凑齐四个字段。
+
+这一对配方让 JEI 自动出现三个 tab：混合物的「化学灌注器」（合成方式）、「冷凝」（化学品用途与流体合成方式）。
+
+> `c:` 流体标签只有四字段写法才需要（`fluid_input`），单字段写法不需要，本次不需要额外的 `c:` 标签。
+
+#### 5.2 脚本与语言文件
+
+**`kubejs/startup_scripts/mekanism.js`** —— 给 `kubejs:rich_naquadah_polonium_mixture` 补流体形态（流体必须存在，rotary 配方的 `fluid_output` 才能引用它）：
 
 ```js
 event.create('kubejs:rich_naquadah_polonium_mixture')
@@ -355,10 +435,12 @@ Reactor.setAirCoolingEnabled(false)
 | `client/recipe_viewer/jei/ExtrasJEI.java` | 注册类别 / 配方 / catalyst |
 | `client/recipe_viewer/emi/ExtrasEmi.java` | 注册类别与配方 |
 
-### 整合包侧修改（4）
+### 整合包侧修改（6）
 
 | 文件 | 改动 |
 |---|---|
+| `kubejs/data/<ns>/recipe/chemical_infusing/polonium_mixture.json` | **新增**：混合物化学品形态的真配方 |
+| `kubejs/data/<ns>/recipe/rotary/polonium_mixture_fluid.json` | **新增**：混合物流体形态的真配方 |
 | `kubejs/startup_scripts/mekanism.js` | 补冷却液的流体形态 |
 | `kubejs/server_scripts/mekanism_extras.js` | 补 `setAirCoolingEnabled(false)` |
 | `kubejs/assets/kubejs/lang/zh_cn.json` | 补流体与桶的条目 |
@@ -376,10 +458,11 @@ Reactor.setAirCoolingEnabled(false)
 ## 验证方式
 
 1. `gradlew build` 编译通过
-2. dev server 启动无异常，KubeJS 脚本无报错
+2. dev server 启动无异常，KubeJS 脚本无报错，且数据包里的两条配方**加载成功**（配方加载失败会在服务端日志里报错）
 3. **需用户进游戏实测**（客户端 GUI 无法自动验证）：
    - JEI 搜索 `kubejs:naquadah` → 应出现「硅岩反应堆」tab，显示产出方式
-   - JEI 搜索 `kubejs:rich_naquadah_polonium_mixture` → 应出现「硅岩反应堆」tab，显示用途
+   - JEI 搜索 `kubejs:rich_naquadah_polonium_mixture`（化学品）→ 应出现「化学灌注器」tab（合成方式）、「冷凝」tab（用途）、「硅岩反应堆」tab（作为冷却液）
+   - JEI 搜索 `kubejs:rich_naquadah_polonium_mixture`（流体）→ 应出现「冷凝」tab（合成方式）、「硅岩反应堆」tab（用途）
    - JEI 搜索反应堆控制器方块 → 应能看到专属页面
    - 反应堆 GUI 的统计页应只剩水冷段
    - 反应堆不接水时应不发电、外壳温度只靠相邻方块传导
