@@ -2,6 +2,7 @@ package com.jerry.mekextras.common.network;
 
 import com.jerry.genextras.common.network.to_server.PacketGenExtraGuiInteract;
 import com.jerry.mekextras.MekanismExtras;
+import com.jerry.mekextras.common.network.to_client.ExtraPacketSyncReactorSettings;
 import com.jerry.mekextras.common.network.to_client.transmitter.ExtraPacketTransporterBatch;
 import com.jerry.mekextras.common.network.to_client.transmitter.ExtraPacketTransporterSync;
 import com.jerry.mekextras.common.network.to_server.ExtraPacketGuiInteract;
@@ -31,8 +32,9 @@ public class ExtraPacketHandler extends BasePacketHandler {
       registrar.play(ExtraPacketTileButtonPress.TYPE, ExtraPacketTileButtonPress.STREAM_CODEC);
    }
 
-   protected void registerServerToClient(PacketRegistrar registrar) {
-      registrar.play(ExtraPacketTransporterSync.TYPE, ExtraPacketTransporterSync.STREAM_CODEC);
-      registrar.play(ExtraPacketTransporterBatch.TYPE, ExtraPacketTransporterBatch.STREAM_CODEC);
-   }
+    protected void registerServerToClient(PacketRegistrar registrar) {
+        registrar.play(ExtraPacketTransporterSync.TYPE, ExtraPacketTransporterSync.STREAM_CODEC);
+        registrar.play(ExtraPacketTransporterBatch.TYPE, ExtraPacketTransporterBatch.STREAM_CODEC);
+        registrar.play(ExtraPacketSyncReactorSettings.TYPE, ExtraPacketSyncReactorSettings.STREAM_CODEC);
+    }
 }

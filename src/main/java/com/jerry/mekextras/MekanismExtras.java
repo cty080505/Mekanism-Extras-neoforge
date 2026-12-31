@@ -19,6 +19,7 @@ import com.jerry.mekextras.common.integration.mekmm.registries.ExtraMoreMachineB
 import com.jerry.mekextras.common.integration.mekmm.registries.ExtraMoreMachineContainerTypes;
 import com.jerry.mekextras.common.integration.mekmm.registries.ExtraMoreMachineTileEntityTypes;
 import com.jerry.mekextras.common.network.ExtraPacketHandler;
+import com.jerry.mekextras.common.network.to_client.ExtraPacketSyncReactorSettings;
 import com.jerry.mekextras.common.registries.*;
 import com.jerry.mekextras.common.integration.ExtraHooks;
 import com.mojang.logging.LogUtils;
@@ -64,6 +65,8 @@ public class MekanismExtras implements IModModule {
         ExtraConfig.registerConfigs(modContainer);
         NeoForge.EVENT_BUS.addListener(this::registerCommands);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(ExtraPacketSyncReactorSettings::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(ExtraPacketSyncReactorSettings::onServerTick);
         modEventBus.addListener(ExtraCapabilities::registerCapabilities);
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(ExtraConfig::onConfigLoad);

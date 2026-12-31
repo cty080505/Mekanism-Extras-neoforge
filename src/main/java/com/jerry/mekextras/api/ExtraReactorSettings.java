@@ -13,6 +13,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,6 +60,24 @@ public final class ExtraReactorSettings {
      * @param energy     能量倍率，相对于全局倍率再乘一次
      */
     public record Fuel(String chemicalId, double energy) {
+    }
+
+    /**
+     * 反应堆设置的快照。
+     * <p>
+     * 脚本在服务端改设置，而 JEI 页面和反应堆 GUI 在客户端渲染，两者不在同一个进程里。
+     * 这个 record 就是服务端发给客户端的那份数据的形状。
+     *
+     * @param energyMultiplier   全局能量倍率
+     * @param airCoolingEnabled 是否允许空冷
+     * @param coolantFluid      冷却液流体 id
+     * @param coolantOutput     冷却液产出化学品 id
+     * @param fuelEnergy        逐燃料设定的能量倍率
+     * @param registeredFuels   脚本注册的额外燃料
+     * @param disabledFuels     被脚本禁用的燃料
+     */
+    public record Settings(double energyMultiplier, boolean airCoolingEnabled, String coolantFluid, String coolantOutput,
+                           Map<String, Double> fuelEnergy, Map<String, Double> registeredFuels, Set<String> disabledFuels) {
     }
 
     /**
@@ -435,6 +454,44 @@ public final class ExtraReactorSettings {
      */
     public static Map<String, Double> fuels() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(REGISTERED_FUELS));
+    }
+
+    // ------------------------------------------------------------------ 同步
+
+    /**
+     * 当前设置的快照，用于同步到客户端。
+     */
+    public static Settings currentSettings() {
+        return new Settings(energyMultiplier, airCoolingEnabled, coolantFluid, coolantOutput,
+                Collections.unmodifiableMap(new LinkedHashMap<>(CUSTOM_FUEL_ENERGY)),
+                Collections.unmodifiableMap(new LinkedHashMap<>(REGISTERED_FUELS)),
+                Collections.unmodifiableSet(new LinkedHashSet<>(DISABLED_FUELS)));
+    }
+
+    /**
+     * 用服务端发来的设置覆盖本地状态。
+     * <p>
+     * 三个集合是<b>整体替换</b>而不是往里合并 —— 客户端要反映服务端的真实状态，
+     * 而不是把两边的内容混在一起。
+     *
+     * @param settings 服务端发来的设置
+     */
+    public static void applyFromServer(Settings settings) {
+        if (settings == null) {
+            return;
+        }
+        energyMultiplier = settings.energyMultiplier();
+        airCoolingEnabled = settings.airCoolingEnabled();
+        //The server is authoritative, so a synced value must not be overwritten by the config default later on.
+        airCoolingOverridden = true;
+        coolantFluid = settings.coolantFluid();
+        coolantOutput = settings.coolantOutput();
+        CUSTOM_FUEL_ENERGY.clear();
+        CUSTOM_FUEL_ENERGY.putAll(settings.fuelEnergy());
+        REGISTERED_FUELS.clear();
+        REGISTERED_FUELS.putAll(settings.registeredFuels());
+        DISABLED_FUELS.clear();
+        DISABLED_FUELS.addAll(settings.disabledFuels());
     }
 
     // ------------------------------------------------------------------ 内部使用
