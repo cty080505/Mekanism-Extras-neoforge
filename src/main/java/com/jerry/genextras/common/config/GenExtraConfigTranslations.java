@@ -21,7 +21,7 @@ public enum GenExtraConfigTranslations implements IConfigTranslation {
                     + "thermodynamic conductors, and power generation."),
     SERVER_REACTOR_HEATING_RATE("server.reactor.water_heating_ratio", "Water Heating Ratio",
             "The fraction of the heat from the casing that is dissipated to water when water cooling is in use. Will impact max heat, and steam generation."),
-    SERVER_REACTOR_FUEL_CAPACITY("server.reactor.capacity.fuel", "Fuel Capacity", "Amount of fuel (mB) that the naquadah reactor can store."),
+    SERVER_REACTOR_FUEL_CAPACITY("server.reactor.capacity.fuel", "Fuel Capacity", "Minimum amount of fuel (mB) that the naquadah reactor can store. The fuel tanks grow with the injection rate so that they can hold a full tick of burning."),
     SERVER_REACTOR_ENERGY_CAPACITY("server.reactor.capacity.energy", "Energy Capacity", "Amount of energy (Joules) the naquadah reactor can store."),
     SERVER_REACTOR_WATER_INJECTION("server.reactor.injection.water", "Water Per Injection",
             "Amount of water (mB) per injection rate that the naquadah reactor can store. Max = injectionRate * waterPerInjection"),

@@ -146,11 +146,11 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
         lastPlasmaTemperature = biomeAmbientTemp;
         lastCaseTemperature = biomeAmbientTemp;
         plasmaTemperature = biomeAmbientTemp;
-        chemicalTanks.add(naquadahTank = VariableCapacityChemicalTank.input(this, GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity,
+        chemicalTanks.add(naquadahTank = VariableCapacityChemicalTank.input(this, this::getMaxFuelTank,
                 chemical -> chemical.is(GeneratorExtraTags.Chemicals.RICH_NAQUADAH_FUEL), this));
-        chemicalTanks.add(uraniumTank = VariableCapacityChemicalTank.input(this, GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity,
+        chemicalTanks.add(uraniumTank = VariableCapacityChemicalTank.input(this, this::getMaxFuelTank,
                 chemical -> chemical.is(GeneratorExtraTags.Chemicals.RICH_URANIUM_FUEL), this));
-        chemicalTanks.add(fuelTank = VariableCapacityChemicalTank.input(this, GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity,
+        chemicalTanks.add(fuelTank = VariableCapacityChemicalTank.input(this, this::getMaxFuelTank,
                 ExtraReactorSettings::isFuel, createSaveAndComparator()));
         chemicalTanks.add(steamTank = VariableCapacityChemicalTank.output(this, this::getMaxSteam, ExtraReactorSettings::isCoolantOutput, this));
         fluidTanks.add(waterTank = VariableCapacityFluidTank.input(this, this::getMaxWater, ExtraReactorSettings::isCoolant, this));
@@ -572,6 +572,12 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             maxWater = (long) injectionRate * GeneratorsExtraConfig.extraGenerators.reactorWaterPerInjection.get();
             maxSteam = injectionRate * GeneratorsExtraConfig.extraGenerators.reactorSteamPerInjection.get();
             if (getLevel() != null && !isRemote()) {
+               //The fuel tanks shrink with the injection rate, so anything above the new capacity has to go.
+               for (IChemicalTank tank : List.of(naquadahTank, uraniumTank, fuelTank)) {
+                  if (!tank.isEmpty()) {
+                     tank.setStackSize(Math.min(tank.getStored(), tank.getCapacity()), Action.EXECUTE);
+                  }
+               }
                 if (!waterTank.isEmpty()) {
                     waterTank.setStackSize(Math.min(waterTank.getFluidAmount(), waterTank.getCapacity()), Action.EXECUTE);
                 }
@@ -581,6 +587,19 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             }
             markDirty();
         }
+    }
+
+    /**
+     * 燃料罐的容量。
+     * <p>
+     * 取配置值与注入速率的<b>较大者</b> —— 燃料罐必须装得下一 tick 的最大燃烧量，
+     * 否则燃烧量会被罐子的存量卡住，注入速率设得再大也没用。冷却剂罐和产出罐都是
+     * 按注入速率缩放的，燃料罐同理，这样三个罐子和燃烧上限始终是配套的。
+     *
+     * @return 燃料罐容量（mB）
+     */
+    public long getMaxFuelTank() {
+        return Math.max(GeneratorsExtraConfig.extraGenerators.reactorFuelCapacity.get(), injectionRate);
     }
 
     public int getMaxWater() {
