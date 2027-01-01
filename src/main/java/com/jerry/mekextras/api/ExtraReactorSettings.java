@@ -348,14 +348,32 @@ public final class ExtraReactorSettings {
      * 某化学品是否是可用的反应堆燃料（内置的硅铀燃料或脚本注册的燃料）。
      */
     public static boolean isFuel(String chemicalId) {
+        return isFuel(chemicalId, currentSettings());
+    }
+
+    /**
+     * 某个设置快照下，某个化学品是否是可用的反应堆燃料。
+     * <p>
+     * 内置燃料的判定看的是标签 —— 脚本可以把 {@code naquadah_uranium_fuel} 标签移除，
+     * 那时它就不再是燃料。这种禁用方式<b>不会</b>写进 {@code disabledFuels}，
+     * 所以判断可用燃料时必须查标签，不能只看那个集合。
+     *
+     * @param chemicalId 化学品 id
+     * @param settings   设置快照
+     * @return 是可用的燃料返回 true
+     */
+    public static boolean isFuel(String chemicalId, Settings settings) {
         if (chemicalId == null) {
             return false;
         }
-        if (REGISTERED_FUELS.containsKey(chemicalId)) {
+        if (settings.disabledFuels().contains(chemicalId)) {
+            return false;
+        }
+        if (settings.registeredFuels().containsKey(chemicalId)) {
             return true;
         }
         Chemical chemical = chemical(chemicalId);
-        return chemical != null && isBuiltInFuel(new ChemicalStack(chemical.getAsHolder(), 1));
+        return chemical != null && isBuiltInFuel(new ChemicalStack(chemical.getAsHolder(), 1), settings);
     }
 
     /**
@@ -576,11 +594,26 @@ public final class ExtraReactorSettings {
      * 而 direct holder 不会接收 tag 绑定，判定结果恒为 false。
      */
     public static boolean isBuiltInFuel(ChemicalStack stack) {
+        return isBuiltInFuel(stack, currentSettings());
+    }
+
+    /**
+     * 某个设置快照下，某化学品栈是不是内置燃料。
+     * <p>
+     * 注意必须用 {@link ChemicalStack#is} 而不是 {@link Chemical#is}：后者的
+     * {@code getAsHolder()} 返回的是 intrusive holder（{@code Holder.Direct}），
+     * 而 direct holder 不会接收 tag 绑定，判定结果恒为 false。
+     *
+     * @param stack    化学品栈
+     * @param settings 设置快照
+     * @return 是内置燃料返回 true
+     */
+    public static boolean isBuiltInFuel(ChemicalStack stack, Settings settings) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
         String id = chemicalId(stack.getChemical());
-        return id != null && !isFuelDisabled(id) && stack.is(GeneratorExtraTags.Chemicals.NAQUADAH_URANIUM_FUEL);
+        return id != null && !settings.disabledFuels().contains(id) && stack.is(GeneratorExtraTags.Chemicals.NAQUADAH_URANIUM_FUEL);
     }
 
     /**

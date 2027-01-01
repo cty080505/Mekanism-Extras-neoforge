@@ -59,7 +59,7 @@ public record NaquadahReactorRecipeViewerRecipe(
         List<NaquadahReactorRecipeViewerRecipe> recipes = new ArrayList<>();
         ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
 
-        for (String fuelId : availableFuels()) {
+        for (String fuelId : availableFuels(settings)) {
             Chemical fuelChemical = chemical(fuelId);
             if (fuelChemical == null) {
                 continue;
@@ -103,7 +103,12 @@ public record NaquadahReactorRecipeViewerRecipe(
     /**
      * 某个设置快照下所有可用的燃料 id。
      * <p>
-     * 面板必须和配方列表同源，所以它用的是快照里的燃料表，而不是实时读静态字段 ——
+     * 这里必须用反应堆自己的判断 {@link ExtraReactorSettings#isFuel(String, ExtraReactorSettings.Settings)}，
+     * 而不是只看「被脚本禁用」的集合 —— 脚本还有另一种禁用方式：把
+     * {@code naquadah_uranium_fuel} 标签从化学品上移除。那种方式不会写进那个集合，
+     * 但反应堆确实不再烧它，所以配方页面也必须不再列出它。
+     * <p>
+     * 面板也必须和配方列表同源，所以它用的是快照里的燃料表，而不是实时读静态字段 ——
      * 否则 {@code /reload} 之后可能出现「面板是新值、配方列表是旧值」的自相矛盾。
      *
      * @param settings 设置快照
@@ -111,11 +116,11 @@ public record NaquadahReactorRecipeViewerRecipe(
      */
     public static Set<String> availableFuels(ExtraReactorSettings.Settings settings) {
         Set<String> fuels = new LinkedHashSet<>();
-        if (!settings.disabledFuels().contains(BUILT_IN_FUEL)) {
+        if (ExtraReactorSettings.isFuel(BUILT_IN_FUEL, settings)) {
             fuels.add(BUILT_IN_FUEL);
         }
         for (String registered : settings.registeredFuels().keySet()) {
-            if (!settings.disabledFuels().contains(registered)) {
+            if (ExtraReactorSettings.isFuel(registered, settings)) {
                 fuels.add(registered);
             }
         }
