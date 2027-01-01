@@ -6,6 +6,7 @@ import com.jerry.genextras.common.registries.GenExtraChemicals;
 import com.jerry.genextras.common.tile.naquadah.TileEntityNaquadahReactorCasing;
 import com.jerry.genextras.common.tile.naquadah.TileEntityNaquadahReactorPort;
 import com.jerry.mekextras.api.ExtraReactorSettings;
+import com.jerry.mekextras.api.ExtraReactorSettings.CoolantSpec;
 import com.jerry.mekextras.common.registries.ExtraChemicals;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
 import mekanism.api.Action;
@@ -40,7 +41,9 @@ import mekanism.generators.common.registries.GeneratorsDamageTypes;
 import mekanism.generators.common.slot.ReactorInventorySlot;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -49,7 +52,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -381,6 +386,64 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
        return ExtraReactorSettings.getAirCoolingEnabled();
     }
 
+    /**
+     * 冷却剂罐里当前装着的冷却剂配置。
+     * <p>
+     * 罐子一次只能装一种流体，所以配置是确定的。罐子空、或者装的是没注册过的流体时
+     * 返回 null —— 那意味着不消耗冷却剂也不传热。
+     */
+    @Nullable
+    private CoolantSpec currentCoolantSpec() {
+       FluidStack inTank = waterTank.getFluid();
+       if (inTank.isEmpty()) {
+          return null;
+       }
+       ResourceLocation location = BuiltInRegistries.FLUID.getKey(inTank.getFluid());
+       return location == null ? null : ExtraReactorSettings.getCoolantSpec(location.toString());
+    }
+
+    /**
+     * 计算这一 tick 能消耗多少冷却剂。
+     * <p>
+     * 消耗倍率同时作用于传热和消耗量 —— 消耗慢就意味着带走的热量少，
+     * 这样能量守恒才能成立，倍率也才是一个真正的难度旋钮。
+     *
+     * @param caseWaterHeat    壳体传给冷却剂的热量（尚未乘消耗倍率）
+     * @param spec             冷却剂配置；为 null 表示罐里没有已注册的冷却剂
+     * @param coolantAvailable 冷却剂罐里现有的量
+     * @param outputSpace      产出罐剩余空间
+     * @return 消耗量（mB）；不能消耗时返回 0
+     */
+    public static int computeCoolantConsumption(double caseWaterHeat, @Nullable CoolantSpec spec,
+                                                int coolantAvailable, long outputSpace) {
+       if (spec == null) {
+          //The tank holds a fluid that is not registered as a coolant, so nothing is consumed
+          return 0;
+       }
+       double effectiveHeat = caseWaterHeat * spec.consumptionMultiplier();
+       if (Math.abs(effectiveHeat) <= HeatAPI.EPSILON) {
+          return 0;
+       }
+       int amount = (int) (HeatUtils.getSteamEnergyEfficiency() * effectiveHeat / HeatUtils.getWaterThermalEnthalpy());
+       double outputMultiplier = spec.outputMultiplier();
+       //The output tank has to fit what we produce, so the space is counted in consumption units.
+       //A multiplier of zero produces nothing, so it does not limit the consumption at all.
+       long capacity = outputMultiplier > 0 ? (long) Math.floor(outputSpace / outputMultiplier) : Long.MAX_VALUE;
+       return (int) Math.min(amount, Math.min(coolantAvailable, capacity));
+    }
+
+    /**
+     * 计算消耗一定量冷却剂后能产出多少化学品。
+     *
+     * @param consumed         消耗的冷却剂量
+     * @param outputMultiplier 产出倍率
+     * @return 产出量；倍率为 0 时返回 0
+     */
+    public static long computeCoolantOutput(int consumed, double outputMultiplier) {
+       //The epsilon keeps a value like 100 * 0.1 from turning into 29.999999999999996
+       return (long) Math.floor(consumed * outputMultiplier + 1e-9);
+    }
+
     private void transferHeat() {
         //Transfer from plasma to casing
         double plasmaCaseHeat = plasmaCaseConductivity * (lastPlasmaTemperature - lastCaseTemperature);
@@ -389,16 +452,19 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             heatCapacitor.handleHeat(plasmaCaseHeat);
         }
 
-        //Transfer from casing to water if necessary
+        //Transfer from casing to the coolant if necessary
         if (canGenerateSteam()) {
-            double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() * (lastCaseTemperature - biomeAmbientTemp);
-            if (Math.abs(caseWaterHeat) > HeatAPI.EPSILON) {
-                int waterToVaporize = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy());
-                waterToVaporize = Math.min(waterToVaporize, Math.min(waterTank.getFluidAmount(), MathUtils.clampToInt(steamTank.getNeeded())));
-               if (waterToVaporize > 0) {
-                  MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
-                  steamTank.insert(ExtraReactorSettings.getCoolantOutputStack("minecraft:water", waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
-                  caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
+            CoolantSpec spec = currentCoolantSpec();
+            if (spec != null) {
+                double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() * (lastCaseTemperature - biomeAmbientTemp);
+                int coolantConsumed = computeCoolantConsumption(caseWaterHeat, spec, waterTank.getFluidAmount(), steamTank.getNeeded());
+                if (coolantConsumed > 0) {
+                    MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(coolantConsumed, Action.EXECUTE), coolantConsumed);
+                    long outputAmount = computeCoolantOutput(coolantConsumed, spec.outputMultiplier());
+                    if (outputAmount > 0) {
+                        steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(spec.coolant(), outputAmount), Action.EXECUTE, AutomationType.INTERNAL);
+                    }
+                    caseWaterHeat = coolantConsumed * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
                     heatCapacitor.handleHeat(-caseWaterHeat);
                 }
             }
