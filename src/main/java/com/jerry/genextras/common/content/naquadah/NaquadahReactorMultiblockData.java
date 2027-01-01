@@ -135,6 +135,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     private double clientTemp;
 
     private long maxWater;
+    private long coolantDemand;
     private long maxSteam;
 
     private AABB deathZone;
@@ -603,8 +604,38 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     }
 
     public int getMaxWater() {
+        //The tank has to hold at least one tick worth of coolant, otherwise the coolant runs out
+        //before it can take the heat away and the reactor runs away.
+        long demand = requiredCoolantPerTick();
+        if (demand > coolantDemand) {
+            //The demand only ever grows. A script that changes the fuel or the cooling settings must not
+            //shrink the tank below what it already holds, or the tank would end up over its capacity.
+            coolantDemand = demand;
+        }
         //Mekanism fluid tanks are limited to an int capacity, so anything above that could not be stored anyway.
-        return (int) Math.min(maxWater, Integer.MAX_VALUE);
+        return (int) Math.min(Math.max(maxWater, coolantDemand), Integer.MAX_VALUE);
+    }
+
+    /**
+     * 一 tick 的冷却剂消耗量。
+     * <p>
+     * 冷却剂罐必须装得下这么多，否则冷却剂一断反应堆就失控过热。空冷开着的时候，外壳散出去的
+     * 热有一部分不经过冷却剂，所以冷却剂只承担其中一份。
+     *
+     * @return 一 tick 的消耗量（mB）
+     */
+    private long requiredCoolantPerTick() {
+        long burn = Math.min(getMaxFuelTank(), MAX_INJECTION);
+        double energy = getEffectiveEnergyPerFuel() * burn;
+        double waterRatio = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get();
+        double airRatio = effectiveAirConductivity();
+        double total = waterRatio + airRatio;
+        if (total <= 0) {
+           //Nothing heats the case, so there is no coolant to move.
+           return 0;
+        }
+        double share = waterRatio / total;
+        return (long) Math.ceil(HeatUtils.getSteamEnergyEfficiency() / HeatUtils.getWaterThermalEnthalpy() * share * energy);
     }
 
     public long getMaxSteam() {
