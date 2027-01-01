@@ -49,21 +49,14 @@ public record NaquadahReactorRecipeViewerRecipe(
     /**
      * 按当前设置生成反应堆的配方列表。
      * <p>
-     * 每种可用的燃料各出一条配方。已经被禁用的燃料不会出现。
+     * 每种可用燃料与每种已注册冷却剂的组合各出一条配方。已经被禁用的燃料不会出现。
+     * <p>
+     * 冷却剂或产出不存在时跳过那一条组合，而不是让整个列表空掉 —— 一个失效的冷却剂
+     * 不应该让其它冷却剂也查不到。
      */
     public static List<NaquadahReactorRecipeViewerRecipe> getNaquadahReactorRecipes() {
         List<NaquadahReactorRecipeViewerRecipe> recipes = new ArrayList<>();
         ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
-
-        ExtraReactorSettings.CoolantSpec first = settings.coolants().values().stream().findFirst().orElse(null);
-        Fluid coolantFluid = first == null ? null : fluid(first.coolant());
-        Chemical outputChemical = first == null ? null : chemical(first.output());
-        if (coolantFluid == null || outputChemical == null) {
-            //The coolant or the output does not exist, so there is nothing sensible to show.
-            return recipes;
-        }
-        FluidStackIngredient coolant = IngredientCreatorAccess.fluid().from(coolantFluid, 1);
-        ChemicalStack output = new ChemicalStack(outputChemical.getAsHolder(), 1);
 
         for (String fuelId : availableFuels()) {
             Chemical fuelChemical = chemical(fuelId);
@@ -71,9 +64,19 @@ public record NaquadahReactorRecipeViewerRecipe(
                 continue;
             }
             ChemicalStackIngredient fuel = IngredientCreatorAccess.chemicalStack().fromHolder(fuelChemical.getAsHolder(), 1);
-            recipes.add(new NaquadahReactorRecipeViewerRecipe(
-                    syntheticId(fuelId),
-                    coolant, fuel, output));
+            for (ExtraReactorSettings.CoolantSpec spec : settings.coolants().values()) {
+                Fluid coolantFluid = fluid(spec.coolant());
+                Chemical outputChemical = chemical(spec.output());
+                if (coolantFluid == null || outputChemical == null) {
+                    //This coolant or its output does not exist, so there is nothing sensible to show for it.
+                    continue;
+                }
+                FluidStackIngredient coolant = IngredientCreatorAccess.fluid().from(coolantFluid, 1);
+                ChemicalStack output = new ChemicalStack(outputChemical.getAsHolder(), 1);
+                recipes.add(new NaquadahReactorRecipeViewerRecipe(
+                        syntheticId(fuelId, spec.coolant()),
+                        coolant, fuel, output));
+            }
         }
         return recipes;
     }
@@ -85,8 +88,8 @@ public record NaquadahReactorRecipeViewerRecipe(
      * {@code RecipeViewerUtils.synthetic} 的格式生成，但不复用那个类 —— 它在 client 包里，
      * 而这个类要能在服务端被加载。
      */
-    private static ResourceLocation syntheticId(String fuelId) {
-        return ResourceLocation.fromNamespaceAndPath("mekanism_extras", "naquadah/" + fuelId.replace(':', '_'));
+    private static ResourceLocation syntheticId(String fuelId, String coolantId) {
+        return ResourceLocation.fromNamespaceAndPath("mekanism_extras", "naquadah/" + fuelId.replace(':', '_') + "_" + coolantId.replace(':', '_'));
     }
 
     /**
