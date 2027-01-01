@@ -2,7 +2,9 @@ package com.jerry.mekextras.common.network.to_client;
 
 import com.jerry.mekextras.MekanismExtras;
 import com.jerry.mekextras.api.ExtraReactorSettings;
+import io.netty.buffer.Unpooled;
 import mekanism.common.network.IMekanismPacket;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -94,6 +96,22 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
      * 上次发给客户端的设置，用来判断设置有没有变。
      */
     private static ExtraReactorSettings.Settings lastSynced;
+
+    /**
+     * 把设置编码后再解码一遍，返回解码出来的结果。
+     * <p>
+     * 这是同步包的自检：编解码的两半必须能无损往返，否则客户端拿到的设置就会与服务器不一致。
+     * 脚本没法自己造 ByteBuf（KubeJS 的 class filter 不放行 netty），所以这个检查放在这里。
+     *
+     * @param settings   要检查的设置
+     * @param registries 注册表访问，用于构造缓冲区
+     * @return 解码后的设置
+     */
+    public static ExtraReactorSettings.Settings roundTrip(ExtraReactorSettings.Settings settings, RegistryAccess registries) {
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        STREAM_CODEC.encode(buffer, new ExtraPacketSyncReactorSettings(settings));
+        return STREAM_CODEC.decode(buffer).settings();
+    }
 
     public static void sendTo(ServerPlayer player, ExtraReactorSettings.Settings settings) {
         PacketDistributor.sendToPlayer(player, new ExtraPacketSyncReactorSettings(settings));
