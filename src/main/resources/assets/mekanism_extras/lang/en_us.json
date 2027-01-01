@@ -228,7 +228,7 @@
   "reactor.mekanism_extras.fuel_count": "Usable Fuels: %1$s",
   "reactor.mekanism_extras.consumption_rate": "Consumption Rate: x%1$s",
   "reactor.mekanism_extras.output_rate": "Output Rate: x%1$s",
-  "reactor.mekanism_extras.coolant_count": "Coolant Types",
+  "reactor.mekanism_extras.coolant_count": "Coolant Types: %1$s",
   "reactor.mekanism_extras.stats.pcs_production": "PCS Production: %1$s мВ/т",
   "description.mekanism_extras.naquadah_reactor_casing": "Radiation-proof framing that can be used in the Naquadah Reactor multiblock.",
   "description.mekanism_extras.naquadah_reactor_port": "A block of radiation-proof framing that is capable of managing both the chemical and energy transfer of the Naquadah Reactor.",

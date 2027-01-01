@@ -403,6 +403,28 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     }
 
     /**
+     * 产出罐现在能接收多少产出。
+     * <p>
+     * 化学品罐一次只能装一种化学品，所以罐里还留着上一个冷却剂的产出时，
+     * 新冷却剂的产出根本放不进去 —— 此时返回 0，让反应堆这一 tick 不消耗冷却剂，
+     * 而不是消耗了却把产出丢掉。产出倍率为 0 时没有产出，不受这个限制。
+     *
+     * @param spec 当前冷却剂的配置
+     * @return 可接收的产出量（mB）
+     */
+    private long availableOutputSpace(CoolantSpec spec) {
+        if (spec.outputMultiplier() <= 0) {
+            //Nothing is produced, so the tank contents do not matter.
+            return steamTank.getNeeded();
+        }
+        if (steamTank.isEmpty()) {
+            return steamTank.getNeeded();
+        }
+        ChemicalStack output = ExtraReactorSettings.getCoolantOutputStack(spec.coolant(), 1);
+        return steamTank.isTypeEqual(output) ? steamTank.getNeeded() : 0;
+    }
+
+    /**
      * 计算这一 tick 能消耗多少冷却剂。
      * <p>
      * 消耗倍率同时作用于传热和消耗量 —— 消耗慢就意味着带走的热量少，
@@ -421,7 +443,8 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
           return 0;
        }
        double effectiveHeat = caseWaterHeat * spec.consumptionMultiplier();
-       if (Math.abs(effectiveHeat) <= HeatAPI.EPSILON) {
+       if (effectiveHeat <= HeatAPI.EPSILON) {
+          //The case is not hotter than the environment, so there is nothing to give to the coolant
           return 0;
        }
        int amount = (int) (HeatUtils.getSteamEnergyEfficiency() * effectiveHeat / HeatUtils.getWaterThermalEnthalpy());
@@ -429,7 +452,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
        //The output tank has to fit what we produce, so the space is counted in consumption units.
        //A multiplier of zero produces nothing, so it does not limit the consumption at all.
        long capacity = outputMultiplier > 0 ? (long) Math.floor(outputSpace / outputMultiplier) : Long.MAX_VALUE;
-       return (int) Math.min(amount, Math.min(coolantAvailable, capacity));
+       return (int) Math.max(0, Math.min(amount, Math.min(coolantAvailable, capacity)));
     }
 
     /**
@@ -457,7 +480,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
             CoolantSpec spec = currentCoolantSpec();
             if (spec != null) {
                 double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get() * (lastCaseTemperature - biomeAmbientTemp);
-                int coolantConsumed = computeCoolantConsumption(caseWaterHeat, spec, waterTank.getFluidAmount(), steamTank.getNeeded());
+                int coolantConsumed = computeCoolantConsumption(caseWaterHeat, spec, waterTank.getFluidAmount(), availableOutputSpace(spec));
                 if (coolantConsumed > 0) {
                     MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(coolantConsumed, Action.EXECUTE), coolantConsumed);
                     long outputAmount = computeCoolantOutput(coolantConsumed, spec.outputMultiplier());

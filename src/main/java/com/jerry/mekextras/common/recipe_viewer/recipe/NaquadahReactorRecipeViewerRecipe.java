@@ -97,12 +97,25 @@ public record NaquadahReactorRecipeViewerRecipe(
      * 当前所有可用的燃料 id —— 内置燃料加上脚本注册的燃料，去掉被禁用的。
      */
     public static Set<String> availableFuels() {
+        return availableFuels(ExtraReactorSettings.currentSettings());
+    }
+
+    /**
+     * 某个设置快照下所有可用的燃料 id。
+     * <p>
+     * 面板必须和配方列表同源，所以它用的是快照里的燃料表，而不是实时读静态字段 ——
+     * 否则 {@code /reload} 之后可能出现「面板是新值、配方列表是旧值」的自相矛盾。
+     *
+     * @param settings 设置快照
+     * @return 可用的燃料 id
+     */
+    public static Set<String> availableFuels(ExtraReactorSettings.Settings settings) {
         Set<String> fuels = new LinkedHashSet<>();
-        if (!ExtraReactorSettings.isFuelDisabled(BUILT_IN_FUEL)) {
+        if (!settings.disabledFuels().contains(BUILT_IN_FUEL)) {
             fuels.add(BUILT_IN_FUEL);
         }
-        for (String registered : ExtraReactorSettings.fuels().keySet()) {
-            if (!ExtraReactorSettings.isFuelDisabled(registered)) {
+        for (String registered : settings.registeredFuels().keySet()) {
+            if (!settings.disabledFuels().contains(registered)) {
                 fuels.add(registered);
             }
         }
@@ -124,7 +137,7 @@ public record NaquadahReactorRecipeViewerRecipe(
     public static List<Component> describeSettings(ExtraReactorSettings.Settings settings) {
         List<Component> lines = new ArrayList<>();
         lines.add(GenExtraLang.NAQUADAH_REACTOR_AIR_COOLING.translateColored(EnumColor.DARK_GREEN, BooleanStateDisplay.OnOff.of(settings.airCoolingEnabled())));
-        lines.add(GenExtraLang.NAQUADAH_REACTOR_FUEL_COUNT.translateColored(EnumColor.BRIGHT_GREEN, availableFuels().size()));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_FUEL_COUNT.translateColored(EnumColor.BRIGHT_GREEN, availableFuels(settings).size()));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT_COUNT.translateColored(EnumColor.AQUA, settings.coolants().size()));
         return lines;
     }

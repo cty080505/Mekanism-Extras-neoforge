@@ -228,7 +228,7 @@
   "reactor.mekanism_extras.fuel_count": "Combustibles Utilizables: %1$s",
   "reactor.mekanism_extras.consumption_rate": "Tasa de Consumo: x%1$s",
   "reactor.mekanism_extras.output_rate": "Tasa de Producción: x%1$s",
-  "reactor.mekanism_extras.coolant_count": "Tipos de Refrigerante",
+  "reactor.mekanism_extras.coolant_count": "Tipos de Refrigerante: %1$s",
   "reactor.mekanism_extras.stats.pcs_production": "Producción de PCS: %1$s mB/t",
   "description.mekanism_extras.naquadah_reactor_casing": "Estructura a prueba de radiación que se puede usar en el reactor multibloque de naquadah.",
   "description.mekanism_extras.naquadah_reactor_port": "Un bloque de estructura a prueba de radiación que es capaz de gestionar tanto la transferencia de gas como de energía del reactor de naquadah.",

@@ -26,6 +26,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 
 @EmiEntrypoint
 public class ExtrasEmi implements EmiPlugin {
@@ -50,6 +51,20 @@ public class ExtrasEmi implements EmiPlugin {
          }
          MekanismEmi.addCategoryAndRecipes(registry, ExtrasRVRecipeType.NAQUADAH_REACTOR,
             NaquadahReactorEmiRecipe::new, reactorRecipes);
+         //Every registered coolant gets an explanation of what it produces and how fast it is used up.
+         for (ExtraReactorSettings.CoolantSpec spec : ExtraReactorSettings.currentSettings().coolants().values()) {
+            Fluid coolant = BuiltInRegistries.FLUID.get(ResourceLocation.parse(spec.coolant()));
+            if (coolant == null || coolant == Fluids.EMPTY) {
+               continue;
+            }
+            registry.addRecipe(
+               new EmiInfoRecipe(
+                  List.of(EmiStack.of(coolant)),
+                  NaquadahReactorRecipeViewerRecipe.describeCoolant(spec),
+                  MekanismExtras.rl("info/coolant/" + spec.coolant().replace(':', '_'))
+               )
+            );
+         }
       }
       registry.addRecipe(
          new EmiInfoRecipe(
@@ -74,19 +89,6 @@ public class ExtrasEmi implements EmiPlugin {
             )
          );
       }
-      //Every registered coolant gets an explanation of what it produces and how fast it is used up.
-      for (ExtraReactorSettings.CoolantSpec spec : ExtraReactorSettings.currentSettings().coolants().values()) {
-         Fluid coolant = BuiltInRegistries.FLUID.get(ResourceLocation.parse(spec.coolant()));
-         if (coolant == null) {
-            continue;
-         }
-         registry.addRecipe(
-            new EmiInfoRecipe(
-               List.of(EmiStack.of(coolant)),
-               NaquadahReactorRecipeViewerRecipe.describeCoolant(spec),
-               MekanismExtras.rl("info/coolant/" + spec.coolant().replace(':', '_'))
-            )
-         );
-      }
+
    }
 }
