@@ -66,7 +66,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     public static final String FUEL_TAB = "fuel";
     public static final String STATS_TAB = "stats";
 
-    public static final int MAX_INJECTION = 98;//this is the effective cap in the GUI, as text field is limited to 2 chars
+    public static final int MAX_INJECTION = 9216; //The advanced electric pump's full speed output rate: 1024 * (1 + 8 speed upgrades)
     //Reaction characteristics
     private static final double burnTemperature = 400_000_000;
     private static final double burnRatio = 1;
@@ -134,7 +134,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     private boolean clientBurning;
     private double clientTemp;
 
-    private int maxWater;
+    private long maxWater;
     private long maxSteam;
 
     private AABB deathZone;
@@ -334,7 +334,11 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
          //The fuel would not heat the plasma at all, so burning it would only waste it.
          return 0;
       }
-      long fuelBurned = MathUtils.clampToLong(Mth.clamp((lastPlasmaTemperature - burnTemperature) * burnRatio, 0, fuelTank.getStored()));
+      //The burn rate is capped by the injection rate limit so that a tank loaded from the outside
+      //cannot burn faster than the coolant tank is able to carry the heat away. Without that cap
+      //the whole fuel tank would burn in a single tick, and the coolant would run out before it
+      //could take the heat, sending the reactor into a runaway.
+      long fuelBurned = MathUtils.clampToLong(Mth.clamp((lastPlasmaTemperature - burnTemperature) * burnRatio, 0, Math.min(fuelTank.getStored(), MAX_INJECTION)));
       MekanismUtils.logMismatchedStackSize(fuelTank.shrinkStack(fuelBurned, Action.EXECUTE), fuelBurned);
       setPlasmaTemp(getPlasmaTemp() + (energyPerFuel * fuelBurned / (double) plasmaHeatCapacity));
       return fuelBurned;
@@ -564,7 +568,8 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     public void setInjectionRate(int rate) {
         if (injectionRate != rate) {
             injectionRate = rate;
-            maxWater = injectionRate * GeneratorsExtraConfig.extraGenerators.reactorWaterPerInjection.get();
+            //The product no longer fits into an int at high injection rates, and the fluid tank itself is limited to an int capacity.
+            maxWater = (long) injectionRate * GeneratorsExtraConfig.extraGenerators.reactorWaterPerInjection.get();
             maxSteam = injectionRate * GeneratorsExtraConfig.extraGenerators.reactorSteamPerInjection.get();
             if (getLevel() != null && !isRemote()) {
                 if (!waterTank.isEmpty()) {
@@ -579,7 +584,8 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     }
 
     public int getMaxWater() {
-        return maxWater;
+        //Mekanism fluid tanks are limited to an int capacity, so anything above that could not be stored anyway.
+        return (int) Math.min(maxWater, Integer.MAX_VALUE);
     }
 
     public long getMaxSteam() {

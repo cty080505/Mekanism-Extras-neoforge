@@ -36,10 +36,10 @@ public class GuiNaquadahReactorFuel extends GuiNaquadahReactorInfo {
         addRenderableWidget(new GuiProgress(() -> tile.getMultiblock().isBurning(), ProgressType.SMALL_LEFT, this, 106, 76));
         addRenderableWidget(new GuiNaquadahReactorTab(this, tile, GuiNaquadahReactorTab.NaquadahReactorTab.HEAT));
         addRenderableWidget(new GuiNaquadahReactorTab(this, tile, GuiNaquadahReactorTab.NaquadahReactorTab.STAT));
-        injectionRateField = addRenderableWidget(new GuiTextField(this, 103, 115, 26, 11));
+        injectionRateField = addRenderableWidget(new GuiTextField(this, 103, 115, 36, 11));
         injectionRateField.setInputValidator(InputValidator.DIGIT)
                 .setEnterHandler(this::setInjection)
-                .setMaxLength(2);
+                .setMaxLength(4);
         setInitialFocus(injectionRateField);
     }
 

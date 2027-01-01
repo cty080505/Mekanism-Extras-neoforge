@@ -57,7 +57,10 @@ public class ExtraGeneratorsConfig extends BaseMekanismConfig {
                 "energyCapacity", 10_000_000_000L, 1, Long.MAX_VALUE);
         int baseMaxFissile = 1_000 * FluidType.BUCKET_VOLUME;
         reactorWaterPerInjection = CachedIntValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_WATER_INJECTION.applyToBuilder(builder)
-                .defineInRange("waterPerInjection", 1_000 * FluidType.BUCKET_VOLUME, 1, Integer.MAX_VALUE / NaquadahReactorMultiblockData.MAX_INJECTION));
+                //The upper bound is the int range of the value itself, not a division by the injection rate:
+                //the product is calculated as a long and clamped to the tank's int capacity, so a bound
+                //that shrank with the injection rate would only rewrite existing configs for no gain.
+                .defineInRange("waterPerInjection", 1_000 * FluidType.BUCKET_VOLUME, 1, Integer.MAX_VALUE));
         reactorSteamPerInjection = CachedLongValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_STEAM_INJECTION.applyToBuilder(builder)
                 .defineInRange("poloniumPerInjection", 100L * baseMaxFissile, 1, Long.MAX_VALUE / NaquadahReactorMultiblockData.MAX_INJECTION));
         reactorRequireBurningForSteam = CachedBooleanValue.wrap(this, GenExtraConfigTranslations.SERVER_REACTOR_REQUIRE_BURNING_FOR_STEAM.applyToBuilder(builder)
