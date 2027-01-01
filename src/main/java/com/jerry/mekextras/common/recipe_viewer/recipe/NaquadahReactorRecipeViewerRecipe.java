@@ -19,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -111,22 +112,46 @@ public record NaquadahReactorRecipeViewerRecipe(
     /**
      * 描述当前反应堆的设置，用于配方查看器的状态面板。
      * <p>
-     * 面板上的数字必须是真实配置，不能是占位值 —— 否则玩家会把示意值当成实际值。
+     * 面板上只放<b>全局</b>信息：空冷开关、可用燃料数、已注册的冷却剂种类数。
+     * 冷却剂和产出是<b>条目相关</b>的 —— 每一行配方用的冷却剂可能不同 ——
+     * 它们由配方自己的罐子显示，放进面板就会和罐子对不上。
      * <p>
-     * 这里用的是<b>调用时</b>的设置快照，而不是实时读取。配方查看器只在建立页面时注册一次配方，
-     * 配方罐里的内容也是那时的快照，所以面板必须同源 —— 否则同一页面上会出现
-     * 「面板写着新冷却液、罐子里却画着旧冷却液」的自相矛盾。
+     * 配方查看器只在建立页面时注册一次配方，所以这里用的是调用时的设置快照。
      * 改了脚本之后需要重进游戏才能看到新的页面。
      *
      * @param settings 要描述的设置快照
      */
     public static List<Component> describeSettings(ExtraReactorSettings.Settings settings) {
         List<Component> lines = new ArrayList<>();
-        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolants().values().stream().findFirst().map(ExtraReactorSettings.CoolantSpec::coolant).orElse(null))));
-        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(settings.coolants().values().stream().findFirst().map(ExtraReactorSettings.CoolantSpec::output).orElse(null))));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_AIR_COOLING.translateColored(EnumColor.DARK_GREEN, BooleanStateDisplay.OnOff.of(settings.airCoolingEnabled())));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_FUEL_COUNT.translateColored(EnumColor.BRIGHT_GREEN, availableFuels().size()));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT_COUNT.translateColored(EnumColor.AQUA, settings.coolants().size()));
         return lines;
+    }
+
+    /**
+     * 某种冷却剂的说明文字，供配方查看器挂在流体上。
+     * <p>
+     * 冷却液、它的产出、消耗倍率、产出倍率 —— 四行。倍率用 {@code %1$s} 占位，
+     * 少了占位符参数会被整个丢掉，只剩标签。
+     *
+     * @param spec 冷却剂配置
+     * @return 说明的每一行
+     */
+    public static List<Component> describeCoolant(ExtraReactorSettings.CoolantSpec spec) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(spec.coolant())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(spec.output())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_CONSUMPTION_RATE.translateColored(EnumColor.DARK_GREEN, formatMultiplier(spec.consumptionMultiplier())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT_RATE.translateColored(EnumColor.BRIGHT_GREEN, formatMultiplier(spec.outputMultiplier())));
+        return lines;
+    }
+
+    /**
+     * 倍率的显示格式。
+     */
+    private static String formatMultiplier(double multiplier) {
+        return String.format(Locale.ROOT, "%.2f", multiplier);
     }
 
     /**

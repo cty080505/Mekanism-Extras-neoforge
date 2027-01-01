@@ -12,6 +12,9 @@ public enum GenExtraLang implements ILangEntry {
     NAQUADAH_REACTOR_OUTPUT("reactor", "output"),
     NAQUADAH_REACTOR_AIR_COOLING("reactor", "air_cooling"),
     NAQUADAH_REACTOR_FUEL_COUNT("reactor", "fuel_count"),
+    NAQUADAH_REACTOR_CONSUMPTION_RATE("reactor", "consumption_rate"),
+    NAQUADAH_REACTOR_OUTPUT_RATE("reactor", "output_rate"),
+    NAQUADAH_REACTOR_COOLANT_COUNT("reactor", "coolant_count"),
 
     //JEI
     RECIPE_VIEWER_INFO_POLONIUM_CONTAINING_SOLUTION("info", "jei.polonium_containing_solution"),

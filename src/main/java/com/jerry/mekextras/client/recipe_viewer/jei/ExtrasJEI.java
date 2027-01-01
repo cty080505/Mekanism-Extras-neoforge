@@ -3,6 +3,7 @@ package com.jerry.mekextras.client.recipe_viewer.jei;
 import com.jerry.genextras.common.GenExtraLang;
 import com.jerry.genextras.common.registries.GenExtraFluids;
 import com.jerry.mekextras.MekanismExtras;
+import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.mekextras.common.ExtraLang;
 import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
 import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
@@ -19,7 +20,10 @@ import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.material.Fluid;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.minecraft.resources.ResourceLocation;
 
 @JeiPlugin
@@ -49,6 +53,18 @@ public class ExtrasJEI implements IModPlugin {
                GenExtraFluids.POLONIUM_CONTAINING_SOLUTION.asStack(1000),
                NeoForgeTypes.FLUID_STACK,
                new Component[]{GenExtraLang.RECIPE_VIEWER_INFO_POLONIUM_CONTAINING_SOLUTION.translate()}
+            );
+         }
+         //Every registered coolant gets an explanation of what it produces and how fast it is used up.
+         for (ExtraReactorSettings.CoolantSpec spec : ExtraReactorSettings.currentSettings().coolants().values()) {
+            Fluid coolant = BuiltInRegistries.FLUID.get(ResourceLocation.parse(spec.coolant()));
+            if (coolant == null) {
+               continue;
+            }
+            registration.addIngredientInfo(
+               new FluidStack(coolant, 1000),
+               NeoForgeTypes.FLUID_STACK,
+               NaquadahReactorRecipeViewerRecipe.describeCoolant(spec).toArray(new Component[0])
             );
          }
       }
