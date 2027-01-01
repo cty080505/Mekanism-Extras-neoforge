@@ -1,7 +1,9 @@
 package com.jerry.mekextras.common.recipe_viewer.recipe;
 
+import com.jerry.mekextras.api.ExtraFluidConversions;
 import com.jerry.mekextras.api.ExtraReactorSettings;
 import com.jerry.genextras.common.GenExtraLang;
+import com.jerry.mekextras.common.ExtraLang;
 import mekanism.api.text.EnumColor;
 import mekanism.api.chemical.Chemical;
 import mekanism.api.chemical.ChemicalStack;
@@ -166,6 +168,21 @@ public record NaquadahReactorRecipeViewerRecipe(
     }
 
     /**
+     * 描述一条离子膜转换规则，供配方查看器挂在目标流体上。
+     * <p>
+     * 提示的内容来自转换表本身 —— 脚本禁用或改写了转换，提示就跟着变。
+     * 写死每种产物的说明会出矛盾：转换已经被禁用了，提示还在说能转换。
+     *
+     * @param rule 生效的转换规则
+     * @return 说明的每一行
+     */
+    public static List<Component> describeConversion(ExtraFluidConversions.Rule rule) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(ExtraLang.RECIPE_VIEWER_INFO_IONIC_MEMBRANE.translate(fluidName(rule.source().toString()), fluidName(rule.output().toString())));
+        return lines;
+    }
+
+    /**
      * 倍率的显示格式。
      */
     private static String formatMultiplier(double multiplier) {
@@ -175,7 +192,7 @@ public record NaquadahReactorRecipeViewerRecipe(
     /**
      * 流体 id 对应的显示名。
      */
-    private static Component fluidName(String id) {
+    public static Component fluidName(String id) {
         Fluid fluid = fluid(id);
         if (fluid == null) {
             return Component.literal(id == null ? "?" : id);

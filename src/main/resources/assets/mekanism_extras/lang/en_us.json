@@ -318,9 +318,7 @@
   "advancements.mekanism_extras.ionic_membrane_upgrade.description": "Make the pump only extract cations or anions, is this reasonable?",
   "advancements.mekanism_extras.creative_upgrade.title": "You actually got it?",
   "advancements.mekanism_extras.creative_upgrade.description": "If the modpack didn’t add a recipe, you cheated, right?",
-
-  "info.mekanism_extras.jei.rich_naquadah_fuel": "Rich Naquadah Fuel can be extracted from a Naquadah Hexafluoride source block via an advanced electric pump with a ionic membrane upgrade installed.",
-  "info.mekanism_extras.jei.rich_uranium_fuel": "Rich Uranium Fuel can be extracted from a Uranium Hexafluoride source block via an advanced electric pump with a ionic membrane upgrade installed.",
+  "info.mekanism_extras.jei.ionic_membrane": "An advanced electric pump with an ionic membrane upgrade can convert %1$s into %2$s.",
   "info.mekanism_extras.jei.polonium_containing_solution": "When coolant is injected into a Naquadah Reactor, the generated steam will capture polonium-208 that does not decay in the reactor, resulting in polonium containing steam.",
 
   "configuration.mekanism.world.naquadah.top_level": "Naquadah Generation Settings",

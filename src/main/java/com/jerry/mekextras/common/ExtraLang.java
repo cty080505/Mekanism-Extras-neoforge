@@ -12,8 +12,7 @@ public enum ExtraLang implements ILangEntry {
 //    STOP_FLASHING_DESC("pack", "pack_description"),
 
     //JEI
-    RECIPE_VIEWER_INFO_RICH_NAQUADAH_FUEL("info", "jei.rich_naquadah_fuel"),
-    RECIPE_VIEWER_INFO_RICH_URANIUM_FUEL("info", "jei.rich_uranium_fuel"),
+    RECIPE_VIEWER_INFO_IONIC_MEMBRANE("info", "jei.ionic_membrane"),
 
     //Upgrades
     UPGRADES_STACK("gui", "upgrades.stack"),

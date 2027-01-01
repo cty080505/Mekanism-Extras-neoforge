@@ -12,8 +12,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -49,6 +51,15 @@ public final class ExtraFluidConversions {
      * 一条转换规则：目标流体及其数量（mB）。
      */
     public record Conversion(ResourceLocation output, int amount) {
+    }
+
+    /**
+     * 一条<b>生效</b>的转换规则：源流体、目标流体、产出数量（mB）。
+     * <p>
+     * 和 {@link Conversion} 的区别是这个带上了源流体 —— 界面上的提示需要说清
+     * 「用什么东西能换来这个」，只有目标流体是不够的。
+     */
+    public record Rule(ResourceLocation source, ResourceLocation output, int amount) {
     }
 
     /**
@@ -149,8 +160,47 @@ public final class ExtraFluidConversions {
     }
 
     /**
+     * 列出当前生效的所有转换。
+     * <p>
+     * 被禁用的源流体不出现。脚本的规则覆盖内置规则 —— 同一个源流体只算一条，
+     * 用脚本的那条（包括「禁用」这种覆盖）。
+     * <p>
+     * 界面上的提示必须基于这个列表，而不是写死每种产物的说明 ——
+     * 否则脚本禁用了一条转换，玩家看到的提示却在说还能转换。
+     *
+     * @return 生效的转换规则
+     */
+    public static List<Rule> activeRules() {
+        ensureDefaults();
+        List<Rule> result = new ArrayList<>();
+        Set<Fluid> sources = new LinkedHashSet<>();
+        sources.addAll(DEFAULTS.keySet());
+        sources.addAll(CUSTOM.keySet());
+        for (Fluid source : sources) {
+            Entry custom = CUSTOM.get(source);
+            Conversion conversion;
+            if (custom != null) {
+                if (custom.disabled()) {
+                    continue;
+                }
+                conversion = custom.conversion();
+            } else {
+                conversion = DEFAULTS.get(source);
+            }
+            if (conversion == null) {
+                continue;
+            }
+            ResourceLocation sourceId = BuiltInRegistries.FLUID.getKey(source);
+            if (sourceId == null) {
+                continue;
+            }
+            result.add(new Rule(sourceId, conversion.output(), conversion.amount()));
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /**
      * 列出当前生效的所有转换，形式为「源流体 id -> 目标流体 id x数量」。
-     * 被禁用的条目显示为「源流体 id -> &lt;disabled&gt;」。
      * <p>
      * 返回列表而不是 Map，是因为脚本环境里直接遍历 Map 不太方便。
      */

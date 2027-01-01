@@ -318,9 +318,7 @@
   "advancements.mekanism_extras.ionic_membrane_upgrade.description": "让水泵只会抽取阳离子或阴离子，这河里吗？",
   "advancements.mekanism_extras.creative_upgrade.title": "你居然获得了它？",
   "advancements.mekanism_extras.creative_upgrade.description": "如果整合包没有添加合成表的话，你小子是不是开创了！",
-
-  "info.mekanism_extras.jei.rich_naquadah_fuel": "液态富硅岩燃料可以用带离子膜升级的先进电动泵抽取六氟化硅岩获得。",
-  "info.mekanism_extras.jei.rich_uranium_fuel": "液态富铀燃料可以用带离子膜升级的先进电动泵抽取六氟化铀获得。",
+  "info.mekanism_extras.jei.ionic_membrane": "带离子膜升级的先进电动泵可以把 %1$s 转换成 %2$s。",
   "info.mekanism_extras.jei.polonium_containing_solution": "当向硅岩反应堆注入冷却剂时产生的蒸气会捕捉反应堆中不会衰变的钋-208，由此产生含钋蒸汽。",
 
   "configuration.mekanism.world.naquadah.top_level": "硅岩生成设置",

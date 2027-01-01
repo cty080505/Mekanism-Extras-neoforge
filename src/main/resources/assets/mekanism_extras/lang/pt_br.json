@@ -318,9 +318,7 @@
   "advancements.mekanism_extras.ionic_membrane_upgrade.description": "Fazer a bomba extrair apenas cátions ou ânions, é razoável?",
   "advancements.mekanism_extras.creative_upgrade.title": "Você conseguiu mesmo?",
   "advancements.mekanism_extras.creative_upgrade.description": "Se o modpack não adicionou uma receita, você trapaceou, certo?",
-
-  "info.mekanism_extras.jei.rich_naquadah_fuel": "O Combustível de Naquada Enriquecido pode ser extraído de um bloco de fonte de Hexafluoreto de Naquada via uma bomba elétrica avançada com um aprimoramento de membrana iônica instalado.",
-  "info.mekanism_extras.jei.rich_uranium_fuel": "O Combustível de Urânio Enriquecido pode ser extraído de um bloco de fonte de Hexafluoreto de Urânio via uma bomba elétrica avançada com um aprimoramento de membrana iônica instalado.",
+  "info.mekanism_extras.jei.ionic_membrane": "Uma bomba elétrica avançada com uma melhoria de membrana iônica pode converter %1$s em %2$s.",
   "info.mekanism_extras.jei.polonium_containing_solution": "Quando refrigerante é injetado no Reator de Naquada, o vapor gerado captura polônio-208 que não decai no reator, resultando em vapor contendo polônio.",
 
   "configuration.mekanism.world.naquadah.top_level": "Configuração de Geração de Naquada",

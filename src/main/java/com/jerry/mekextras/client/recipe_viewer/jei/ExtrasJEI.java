@@ -3,11 +3,10 @@ package com.jerry.mekextras.client.recipe_viewer.jei;
 import com.jerry.genextras.common.GenExtraLang;
 import com.jerry.genextras.common.registries.GenExtraFluids;
 import com.jerry.mekextras.MekanismExtras;
+import com.jerry.mekextras.api.ExtraFluidConversions;
 import com.jerry.mekextras.api.ExtraReactorSettings;
-import com.jerry.mekextras.common.ExtraLang;
 import com.jerry.mekextras.client.recipe_viewer.ExtrasRVRecipeType;
 import com.jerry.mekextras.common.recipe_viewer.recipe.NaquadahReactorRecipeViewerRecipe;
-import com.jerry.mekextras.common.registries.ExtraFluids;
 import com.jerry.mekmm.client.recipe_viewer.MoreMachineRecipeViewerRecipeType;
 import mekanism.api.annotations.NothingNullByDefault;
 import mekanism.client.recipe_viewer.jei.MekanismJEI;
@@ -20,6 +19,7 @@ import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.material.Fluid;
@@ -53,14 +53,20 @@ public class ExtrasJEI implements IModPlugin {
             );
          }
            }
-           registration.addIngredientInfo(
-            ExtraFluids.RICH_NAQUADAH_FUEL.asStack(1000),
-            NeoForgeTypes.FLUID_STACK,
-            new Component[]{ExtraLang.RECIPE_VIEWER_INFO_RICH_NAQUADAH_FUEL.translate()}
-         );
-         registration.addIngredientInfo(
-            ExtraFluids.RICH_URANIUM_FUEL.asStack(1000), NeoForgeTypes.FLUID_STACK, new Component[]{ExtraLang.RECIPE_VIEWER_INFO_RICH_URANIUM_FUEL.translate()}
-         );
+          //Every active ionic membrane conversion gets an explanation on its output fluid.
+          //The list comes from the conversion table itself, so a conversion the script disabled
+          //no longer shows a hint saying that it can still be made.
+          for (ExtraFluidConversions.Rule rule : ExtraFluidConversions.activeRules()) {
+             Fluid output = BuiltInRegistries.FLUID.getHolder(rule.output()).map(Holder::value).orElse(null);
+             if (output == null || output == Fluids.EMPTY) {
+                continue;
+             }
+             registration.addIngredientInfo(
+                new FluidStack(output, 1000),
+                NeoForgeTypes.FLUID_STACK,
+                NaquadahReactorRecipeViewerRecipe.describeConversion(rule).toArray(new Component[0])
+             );
+          }
          if (MekanismExtras.hooks.mekanismGenerators.isLoaded()) {
             registration.addIngredientInfo(
                GenExtraFluids.POLONIUM_CONTAINING_SOLUTION.asStack(1000),

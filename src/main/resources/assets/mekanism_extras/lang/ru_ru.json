@@ -318,9 +318,7 @@
   "advancements.mekanism_extras.ionic_membrane_upgrade.description": "Заставить насос извлекать только катионы или анионы, разумно ли это?",
   "advancements.mekanism_extras.creative_upgrade.title": "Ты действительно получил его?",
   "advancements.mekanism_extras.creative_upgrade.description": "Если модпак не добавил рецепт, значит, вы сжульничали, верно?",
-
-  "info.mekanism_extras.jei.rich_naquadah_fuel": "Обогащённое кремниевое топливо можно извлекать из блока-источника тетрафторида кремния с помощью продвинутой электрической помпы с установленным модулем фильтра.",
-  "info.mekanism_extras.jei.rich_uranium_fuel": "Обогащённое урановое топливо можно извлекать из блока-источника гексафторида урана с помощью продвинутой электрической помпы с установленным модулем фильтра.",
+  "info.mekanism_extras.jei.ionic_membrane": "Продвинутая электрическая помпа с модулем ионной мембраны может преобразовать %1$s в %2$s.",
   "info.mekanism_extras.jei.polonium_containing_solution": "При впрыске охлаждающей жидкости в наквадовый реактор, образующийся пар будет захватывать полоний-208, который не распадается в реакторе, в результате чего образуется пар, содержащий полоний (ПСП).",
 
   "configuration.mekanism.world.naquadah.top_level": "Naquadah Generation Settings",
