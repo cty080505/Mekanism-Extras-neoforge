@@ -397,7 +397,7 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
                 waterToVaporize = Math.min(waterToVaporize, Math.min(waterTank.getFluidAmount(), MathUtils.clampToInt(steamTank.getNeeded())));
                if (waterToVaporize > 0) {
                   MekanismUtils.logMismatchedStackSize(waterTank.shrinkStack(waterToVaporize, Action.EXECUTE), waterToVaporize);
-                  steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
+                  steamTank.insert(ExtraReactorSettings.getCoolantOutputStack("minecraft:water", waterToVaporize), Action.EXECUTE, AutomationType.INTERNAL);
                   caseWaterHeat = waterToVaporize * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
                     heatCapacitor.handleHeat(-caseWaterHeat);
                 }

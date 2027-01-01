@@ -55,8 +55,9 @@ public record NaquadahReactorRecipeViewerRecipe(
         List<NaquadahReactorRecipeViewerRecipe> recipes = new ArrayList<>();
         ExtraReactorSettings.Settings settings = ExtraReactorSettings.currentSettings();
 
-        Fluid coolantFluid = fluid(settings.coolantFluid());
-        Chemical outputChemical = chemical(settings.coolantOutput());
+        ExtraReactorSettings.CoolantSpec first = settings.coolants().values().stream().findFirst().orElse(null);
+        Fluid coolantFluid = first == null ? null : fluid(first.coolant());
+        Chemical outputChemical = first == null ? null : chemical(first.output());
         if (coolantFluid == null || outputChemical == null) {
             //The coolant or the output does not exist, so there is nothing sensible to show.
             return recipes;
@@ -118,8 +119,8 @@ public record NaquadahReactorRecipeViewerRecipe(
      */
     public static List<Component> describeSettings(ExtraReactorSettings.Settings settings) {
         List<Component> lines = new ArrayList<>();
-        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolantFluid())));
-        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(settings.coolantOutput())));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_COOLANT.translateColored(EnumColor.AQUA, fluidName(settings.coolants().values().stream().findFirst().map(ExtraReactorSettings.CoolantSpec::coolant).orElse(null))));
+        lines.add(GenExtraLang.NAQUADAH_REACTOR_OUTPUT.translateColored(EnumColor.GRAY, chemicalName(settings.coolants().values().stream().findFirst().map(ExtraReactorSettings.CoolantSpec::output).orElse(null))));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_AIR_COOLING.translateColored(EnumColor.DARK_GREEN, BooleanStateDisplay.OnOff.of(settings.airCoolingEnabled())));
         lines.add(GenExtraLang.NAQUADAH_REACTOR_FUEL_COUNT.translateColored(EnumColor.BRIGHT_GREEN, availableFuels().size()));
         return lines;

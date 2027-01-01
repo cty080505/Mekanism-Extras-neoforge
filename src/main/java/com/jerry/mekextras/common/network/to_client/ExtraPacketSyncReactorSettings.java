@@ -34,8 +34,15 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
         public ExtraPacketSyncReactorSettings decode(@NotNull RegistryFriendlyByteBuf buffer) {
             double energyMultiplier = buffer.readDouble();
             boolean airCoolingEnabled = buffer.readBoolean();
-            String coolantFluid = buffer.readUtf();
-            String coolantOutput = buffer.readUtf();
+            Map<String, ExtraReactorSettings.CoolantSpec> coolants = new LinkedHashMap<>();
+            int coolantCount = buffer.readVarInt();
+            for (int i = 0; i < coolantCount; i++) {
+                String coolantId = buffer.readUtf();
+                String outputId = buffer.readUtf();
+                double consumption = buffer.readDouble();
+                double outputMultiplier = buffer.readDouble();
+                coolants.put(coolantId, new ExtraReactorSettings.CoolantSpec(coolantId, outputId, consumption, outputMultiplier));
+            }
             Map<String, Double> fuelEnergy = new LinkedHashMap<>();
             int fuelEnergySize = buffer.readVarInt();
             for (int i = 0; i < fuelEnergySize; i++) {
@@ -52,15 +59,20 @@ public record ExtraPacketSyncReactorSettings(ExtraReactorSettings.Settings setti
                 disabledFuels.add(buffer.readUtf());
             }
             return new ExtraPacketSyncReactorSettings(new ExtraReactorSettings.Settings(energyMultiplier, airCoolingEnabled,
-                    coolantFluid, coolantOutput, fuelEnergy, registeredFuels, disabledFuels));
+                    coolants, fuelEnergy, registeredFuels, disabledFuels));
         }
 
         public void encode(@NotNull RegistryFriendlyByteBuf buffer, @NotNull ExtraPacketSyncReactorSettings packet) {
             ExtraReactorSettings.Settings settings = packet.settings();
             buffer.writeDouble(settings.energyMultiplier());
             buffer.writeBoolean(settings.airCoolingEnabled());
-            buffer.writeUtf(settings.coolantFluid());
-            buffer.writeUtf(settings.coolantOutput());
+            buffer.writeVarInt(settings.coolants().size());
+            for (Map.Entry<String, ExtraReactorSettings.CoolantSpec> entry : settings.coolants().entrySet()) {
+                buffer.writeUtf(entry.getKey());
+                buffer.writeUtf(entry.getValue().output());
+                buffer.writeDouble(entry.getValue().consumptionMultiplier());
+                buffer.writeDouble(entry.getValue().outputMultiplier());
+            }
             buffer.writeVarInt(settings.fuelEnergy().size());
             for (Map.Entry<String, Double> entry : settings.fuelEnergy().entrySet()) {
                 buffer.writeUtf(entry.getKey());

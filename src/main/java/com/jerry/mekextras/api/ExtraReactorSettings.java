@@ -15,7 +15,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -43,9 +45,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * // 新增燃料：让某化学品也能在反应堆里燃烧
  * R.registerFuel('mekanism:uranium_oxide', 0.5)
  *
- * // 液冷模式：消耗什么、产出什么
- * R.setCoolant('minecraft:lava')
- * R.setCoolantOutput('mekanism_extras:polonium_containing_steam')
+ * // 液冷模式：消耗什么、产出什么，以及速率倍率
+ * R.registerCoolant('minecraft:lava', 'mekanism_extras:polonium_containing_steam')
+ * R.registerCoolant('kubejs:rich_naquadah_polonium_mixture', 'kubejs:naquadah', 0.5, 2.0)
  *
  * console.info(R.describe())
  * }</pre>
@@ -63,6 +65,24 @@ public final class ExtraReactorSettings {
     }
 
     /**
+     * 一种冷却剂的定义。
+     * <p>
+     * 冷却剂是流体，产出是化学品。反应堆的冷却剂罐一次只能装一种流体，
+     * 所以罐子里装的是哪种冷却剂，就用哪一条配置来算消耗和产出。
+     *
+     * @param coolant                冷却剂流体 id
+     * @param output                 消耗该冷却剂时产出的化学品 id
+     * @param consumptionMultiplier  消耗速率倍率，1.0 表示按热力学基线消耗
+     * @param outputMultiplier       产出速率倍率，1.0 表示每消耗 1 mB 产出 1 mB
+     */
+    public record CoolantSpec(String coolant, String output, double consumptionMultiplier, double outputMultiplier) {
+        public CoolantSpec {
+            Objects.requireNonNull(coolant, "Coolant id cannot be null");
+            Objects.requireNonNull(output, "Coolant output id cannot be null");
+        }
+    }
+
+    /**
      * 反应堆设置的快照。
      * <p>
      * 脚本在服务端改设置，而 JEI 页面和反应堆 GUI 在客户端渲染，两者不在同一个进程里。
@@ -70,14 +90,19 @@ public final class ExtraReactorSettings {
      *
      * @param energyMultiplier   全局能量倍率
      * @param airCoolingEnabled 是否允许空冷
-     * @param coolantFluid      冷却液流体 id
-     * @param coolantOutput     冷却液产出化学品 id
+     * @param coolants           已注册的冷却剂，键为冷却剂流体 id
      * @param fuelEnergy        逐燃料设定的能量倍率
      * @param registeredFuels   脚本注册的额外燃料
      * @param disabledFuels     被脚本禁用的燃料
      */
-    public record Settings(double energyMultiplier, boolean airCoolingEnabled, String coolantFluid, String coolantOutput,
+    public record Settings(double energyMultiplier, boolean airCoolingEnabled, Map<String, CoolantSpec> coolants,
                            Map<String, Double> fuelEnergy, Map<String, Double> registeredFuels, Set<String> disabledFuels) {
+        public Settings {
+            coolants = Collections.unmodifiableMap(new LinkedHashMap<>(coolants));
+            fuelEnergy = Collections.unmodifiableMap(new LinkedHashMap<>(fuelEnergy));
+            registeredFuels = Collections.unmodifiableMap(new LinkedHashMap<>(registeredFuels));
+            disabledFuels = Collections.unmodifiableSet(new LinkedHashSet<>(disabledFuels));
+        }
     }
 
     /**
@@ -96,14 +121,21 @@ public final class ExtraReactorSettings {
     private static final Set<String> DISABLED_FUELS = ConcurrentHashMap.newKeySet();
 
     /**
-     * 冷却液流体 id，默认 {@code minecraft:water}。
+     * 已注册的冷却剂，键为冷却剂流体 id。
+     * <p>
+     * 写入用 copy-on-write：复制一份新的 map 再整体替换，这样读者永远看到一致的快照，
+     * 不会看到「正在写入」的中间状态。
      */
-    private static volatile String coolantFluid = "minecraft:water";
+    private static volatile Map<String, CoolantSpec> COOLANTS = defaultCoolants();
 
     /**
-     * 冷却液产出的化学品 id，默认 {@code mekanism_extras:polonium_containing_steam}。
+     * 默认的冷却剂注册表：消耗水，产出含钋蒸汽。
      */
-    private static volatile String coolantOutput = "mekanism_extras:polonium_containing_steam";
+    private static Map<String, CoolantSpec> defaultCoolants() {
+        Map<String, CoolantSpec> defaults = new LinkedHashMap<>();
+        defaults.put("minecraft:water", new CoolantSpec("minecraft:water", "mekanism_extras:polonium_containing_steam", 1.0D, 1.0D));
+        return Collections.unmodifiableMap(defaults);
+    }
 
     /**
      * 全局能量倍率，默认 1.0。
@@ -343,74 +375,110 @@ public final class ExtraReactorSettings {
     // ------------------------------------------------------------------ 液冷模式
 
     /**
-     * 设置液冷模式消耗的流体，默认 {@code minecraft:water}。
+     * 注册一种冷却剂，或覆盖已注册的同名冷却剂。
+     * <p>
+     * 覆盖时只更新冷却剂和产出，<b>保留原有的两个倍率</b> —— 这样只想改产出的脚本
+     * 不会把自己设过的速率静默重置掉。需要完整重写时用四参数的重载。
      *
-     * @return 流体存在返回 true
+     * @param coolantId 冷却剂流体 id
+     * @param outputId  消耗该冷却剂时产出的化学品 id
+     * @return 注册成功返回 true
      */
-    public static boolean setCoolant(String fluidId) {
-        if (fluidId == null) {
-            MekanismExtras.LOGGER.warn("setCoolant was called with a null fluid id; the coolant was not changed.");
+    public static boolean registerCoolant(String coolantId, String outputId) {
+        CoolantSpec existing = coolantId == null ? null : COOLANTS.get(coolantId);
+        double consumption = existing == null ? 1.0D : existing.consumptionMultiplier();
+        double output = existing == null ? 1.0D : existing.outputMultiplier();
+        return registerCoolant(coolantId, outputId, consumption, output);
+    }
+
+    /**
+     * 注册一种冷却剂，或覆盖已注册的同名冷却剂。覆盖时四个参数全部生效。
+     * <p>
+     * 已经注册过的冷却剂会被<b>整条覆盖</b>，不会新增第二条；
+     * 覆盖后它仍然留在注册表原来的位置。
+     *
+     * @param coolantId             冷却剂流体 id
+     * @param outputId              消耗该冷却剂时产出的化学品 id
+     * @param consumptionMultiplier 消耗速率倍率，1.0 表示按热力学基线消耗
+     * @param outputMultiplier      产出速率倍率，1.0 表示每消耗 1 mB 产出 1 mB
+     * @return 注册成功返回 true
+     */
+    public static boolean registerCoolant(String coolantId, String outputId, double consumptionMultiplier, double outputMultiplier) {
+        if (coolantId == null) {
+            MekanismExtras.LOGGER.warn("registerCoolant was called with a null coolant id; the coolant was not registered.");
             return false;
         }
-        ResourceLocation location = ResourceLocation.tryParse(fluidId);
+        if (outputId == null) {
+            MekanismExtras.LOGGER.warn("registerCoolant was called with a null output id for coolant '{}'; the coolant was not registered.", coolantId);
+            return false;
+        }
+        ResourceLocation location = ResourceLocation.tryParse(coolantId);
         if (location == null || fluid(location) == null) {
-            MekanismExtras.LOGGER.warn("setCoolant could not find the fluid '{}'; the coolant was not changed. Note that the coolant must be a FLUID, not a chemical.", fluidId);
+            MekanismExtras.LOGGER.warn("registerCoolant could not find the fluid '{}'; the coolant was not registered. Note that the coolant must be a FLUID, not a chemical.", coolantId);
             return false;
         }
-        coolantFluid = fluidId;
+        ResourceLocation outputLocation = ResourceLocation.tryParse(outputId);
+        if (outputLocation == null || chemical(outputLocation) == null) {
+            MekanismExtras.LOGGER.warn("registerCoolant could not find the chemical '{}' for coolant '{}'; the coolant was not registered.", outputId, coolantId);
+            return false;
+        }
+        if (!isValidMultiplier(consumptionMultiplier)) {
+            MekanismExtras.LOGGER.warn("registerCoolant was called with an invalid consumption multiplier '{}' for coolant '{}'; the coolant was not registered.", consumptionMultiplier, coolantId);
+            return false;
+        }
+        if (!isValidMultiplier(outputMultiplier)) {
+            MekanismExtras.LOGGER.warn("registerCoolant was called with an invalid output multiplier '{}' for coolant '{}'; the coolant was not registered.", outputMultiplier, coolantId);
+            return false;
+        }
+        Map<String, CoolantSpec> updated = new LinkedHashMap<>(COOLANTS);
+        updated.put(coolantId, new CoolantSpec(coolantId, outputId, consumptionMultiplier, outputMultiplier));
+        COOLANTS = Collections.unmodifiableMap(updated);
         return true;
     }
 
     /**
-     * 当前液冷模式消耗的流体。
-     */
-    public static String getCoolant() {
-        return coolantFluid;
-    }
-
-    /**
-     * 设置液冷模式产出的化学品，默认 {@code mekanism_extras:polonium_containing_steam}。
+     * 倍率必须是有限的非负数。0 是允许的 —— 消耗倍率为 0 表示不消耗冷却剂也不传热，
+     * 产出倍率为 0 表示消耗冷却剂但不产出化学品。
      *
-     * @return 化学品存在返回 true
+     * @param multiplier 倍率
+     * @return 合法返回 true
      */
-    public static boolean setCoolantOutput(String chemicalId) {
-        if (chemicalId == null) {
-            MekanismExtras.LOGGER.warn("setCoolantOutput was called with a null chemical id; the coolant output was not changed.");
-            return false;
-        }
-        ResourceLocation location = ResourceLocation.tryParse(chemicalId);
-        if (location == null || chemical(location) == null) {
-            MekanismExtras.LOGGER.warn("setCoolantOutput could not find the chemical '{}'; the coolant output was not changed.", chemicalId);
-            return false;
-        }
-        coolantOutput = chemicalId;
-        return true;
+    private static boolean isValidMultiplier(double multiplier) {
+        return multiplier >= 0 && !Double.isNaN(multiplier) && !Double.isInfinite(multiplier);
     }
 
     /**
-     * 当前液冷模式产出的化学品。
+     * 已注册的所有冷却剂，按注册顺序排列。
      */
-    public static String getCoolantOutput() {
-        return coolantOutput;
+    public static Map<String, CoolantSpec> coolants() {
+        return COOLANTS;
     }
 
     /**
-     * 当前液冷模式产出的化学品栈，供反应堆写入产出罐。
+     * 查某种冷却剂的配置。
      *
- * @param amount 数量（mB）
-     * @return 化学品栈；配置的化学品不存在时返回空栈
+     * @param coolantId 冷却剂流体 id
+     * @return 配置；没有注册过返回 null
      */
-    public static ChemicalStack getCoolantOutputStack(long amount) {
-        Chemical chemical = chemical(coolantOutput);
+    @Nullable
+    public static CoolantSpec getCoolantSpec(String coolantId) {
+        return coolantId == null ? null : COOLANTS.get(coolantId);
+    }
+
+    /**
+     * 某种冷却剂产出的化学品栈，供反应堆写入产出罐。
+     *
+     * @param coolantId 冷却剂流体 id
+     * @param amount    数量（mB）
+     * @return 化学品栈；冷却剂没注册或化学品不存在时返回空栈
+     */
+    public static ChemicalStack getCoolantOutputStack(String coolantId, long amount) {
+        CoolantSpec spec = getCoolantSpec(coolantId);
+        if (spec == null) {
+            return ChemicalStack.EMPTY;
+        }
+        Chemical chemical = chemical(spec.output());
         return chemical == null ? ChemicalStack.EMPTY : new ChemicalStack(chemical.getAsHolder(), amount);
-    }
-
-    /**
-     * 恢复液冷模式的默认行为（消耗水，产出含钋蒸汽）。
-     */
-    public static void resetCoolant() {
-        coolantFluid = "minecraft:water";
-        coolantOutput = "mekanism_extras:polonium_containing_steam";
     }
 
     /**
@@ -421,7 +489,7 @@ public final class ExtraReactorSettings {
         CUSTOM_FUEL_ENERGY.clear();
         REGISTERED_FUELS.clear();
         DISABLED_FUELS.clear();
-        resetCoolant();
+        COOLANTS = defaultCoolants();
         airCoolingEnabled = airCoolingConfigDefault;
         airCoolingOverridden = false;
     }
@@ -435,8 +503,13 @@ public final class ExtraReactorSettings {
         List<String> result = new ArrayList<>();
         result.add("energyMultiplier = " + energyMultiplier);
         result.add("airCooling = " + airCoolingEnabled);
-        result.add("coolant = " + coolantFluid);
-        result.add("coolantOutput = " + coolantOutput);
+        result.add("coolants:");
+        for (Map.Entry<String, CoolantSpec> entry : COOLANTS.entrySet()) {
+            CoolantSpec spec = entry.getValue();
+            result.add("  " + entry.getKey() + " -> " + spec.output()
+                    + " (consumption x" + String.format(Locale.ROOT, "%.2f", spec.consumptionMultiplier())
+                    + ", output x" + String.format(Locale.ROOT, "%.2f", spec.outputMultiplier()) + ")");
+        }
         for (Map.Entry<String, Double> entry : REGISTERED_FUELS.entrySet()) {
             result.add("fuel: " + entry.getKey() + " x" + entry.getValue());
         }
@@ -462,7 +535,7 @@ public final class ExtraReactorSettings {
      * 当前设置的快照，用于同步到客户端。
      */
     public static Settings currentSettings() {
-        return new Settings(energyMultiplier, airCoolingEnabled, coolantFluid, coolantOutput,
+        return new Settings(energyMultiplier, airCoolingEnabled, COOLANTS,
                 Collections.unmodifiableMap(new LinkedHashMap<>(CUSTOM_FUEL_ENERGY)),
                 Collections.unmodifiableMap(new LinkedHashMap<>(REGISTERED_FUELS)),
                 Collections.unmodifiableSet(new LinkedHashSet<>(DISABLED_FUELS)));
@@ -484,8 +557,7 @@ public final class ExtraReactorSettings {
         airCoolingEnabled = settings.airCoolingEnabled();
         //The server is authoritative, so a synced value must not be overwritten by the config default later on.
         airCoolingOverridden = true;
-        coolantFluid = settings.coolantFluid();
-        coolantOutput = settings.coolantOutput();
+        COOLANTS = Collections.unmodifiableMap(new LinkedHashMap<>(settings.coolants()));
         CUSTOM_FUEL_ENERGY.clear();
         CUSTOM_FUEL_ENERGY.putAll(settings.fuelEnergy());
         REGISTERED_FUELS.clear();
@@ -512,18 +584,23 @@ public final class ExtraReactorSettings {
     }
 
     /**
-     * 当前冷却液流体的过滤器，供反应堆的冷却液罐使用。
+     * 已注册冷却剂流体的过滤器，供反应堆的冷却剂罐使用。
+     * <p>
+     * 罐子接受任何一种注册过的冷却剂 —— 玩家可以在水与其它冷却剂之间切换。
      */
     public static boolean isCoolant(net.neoforged.neoforge.fluids.FluidStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
         }
         ResourceLocation location = net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(stack.getFluid());
-        return location != null && location.toString().equals(coolantFluid);
+        return location != null && COOLANTS.containsKey(location.toString());
     }
 
     /**
-     * 当前冷却液产出化学品的过滤器，供反应堆的产出罐使用。
+     * 已注册冷却剂产出化学品的过滤器，供反应堆的产出罐使用。
+     * <p>
+     * 接受<b>所有</b>已注册冷却剂的产出，这样玩家切换冷却剂后，产出罐里的旧产出
+     * 不会卡死。
      */
     public static boolean isCoolantOutput(ChemicalStack stack) {
         if (stack == null || stack.isEmpty()) {
@@ -531,7 +608,15 @@ public final class ExtraReactorSettings {
         }
         Chemical chemical = stack.getChemical();
         String id = chemicalId(chemical);
-        return id != null && id.equals(coolantOutput);
+        if (id == null) {
+            return false;
+        }
+        for (CoolantSpec spec : COOLANTS.values()) {
+            if (id.equals(spec.output())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nullable
