@@ -226,7 +226,7 @@
   "reactor.mekanism_extras.output": "Продукт: %1$s",
   "reactor.mekanism_extras.air_cooling": "Воздушное охлаждение: %1$s",
   "reactor.mekanism_extras.fuel_count": "Доступное топливо: %1$s",
-  "reactor.mekanism_extras.consumption_rate": "Коэффициент расхода: x%1$s",
+  "reactor.mekanism_extras.consumption_rate": "Расход хладагента (относительно воды): x%1$s",
   "reactor.mekanism_extras.output_rate": "Коэффициент выхода: x%1$s",
   "reactor.mekanism_extras.coolant_count": "Виды хладагентов: %1$s",
   "reactor.mekanism_extras.stats.pcs_production": "Производится ПСП: %1$s мВ/т",

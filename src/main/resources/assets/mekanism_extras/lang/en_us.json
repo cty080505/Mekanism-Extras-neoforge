@@ -226,7 +226,7 @@
   "reactor.mekanism_extras.output": "Output: %1$s",
   "reactor.mekanism_extras.air_cooling": "Air Cooling: %1$s",
   "reactor.mekanism_extras.fuel_count": "Usable Fuels: %1$s",
-  "reactor.mekanism_extras.consumption_rate": "Consumption Rate: x%1$s",
+  "reactor.mekanism_extras.consumption_rate": "Consumption Rate (x water): x%1$s",
   "reactor.mekanism_extras.output_rate": "Output Rate: x%1$s",
   "reactor.mekanism_extras.coolant_count": "Coolant Types: %1$s",
   "reactor.mekanism_extras.stats.pcs_production": "PCS Production: %1$s мВ/т",

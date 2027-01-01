@@ -226,7 +226,7 @@
   "reactor.mekanism_extras.output": "Saída: %1$s",
   "reactor.mekanism_extras.air_cooling": "Resfriamento a Ar: %1$s",
   "reactor.mekanism_extras.fuel_count": "Combustíveis Utilizáveis: %1$s",
-  "reactor.mekanism_extras.consumption_rate": "Taxa de Consumo: x%1$s",
+  "reactor.mekanism_extras.consumption_rate": "Quantidade de refrigerante (relativo à água): x%1$s",
   "reactor.mekanism_extras.output_rate": "Taxa de Produção: x%1$s",
   "reactor.mekanism_extras.coolant_count": "Tipos de Refrigerante: %1$s",
   "reactor.mekanism_extras.stats.pcs_production": "Produção de VCP: %1$s mB/t",

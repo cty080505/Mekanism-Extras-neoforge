@@ -226,7 +226,7 @@
   "reactor.mekanism_extras.output": "生成物：%1$s",
   "reactor.mekanism_extras.air_cooling": "空冷：%1$s",
   "reactor.mekanism_extras.fuel_count": "使用可能な燃料：%1$s",
-  "reactor.mekanism_extras.consumption_rate": "消費倍率：x%1$s",
+  "reactor.mekanism_extras.consumption_rate": "冷却剤使用量（水基準）x%1$s",
   "reactor.mekanism_extras.output_rate": "生成倍率：x%1$s",
   "reactor.mekanism_extras.coolant_count": "冷却剤の種類：%1$s",
   "reactor.mekanism_extras.stats.pcs_production": "PCS生産量: %1$s mB/t",

@@ -226,7 +226,7 @@
   "reactor.mekanism_extras.output": "产出：%1$s",
   "reactor.mekanism_extras.air_cooling": "空冷：%1$s",
   "reactor.mekanism_extras.fuel_count": "可用燃料：%1$s",
-  "reactor.mekanism_extras.consumption_rate": "消耗倍率：x%1$s",
+  "reactor.mekanism_extras.consumption_rate": "冷却剂用量（相对水）x%1$s",
   "reactor.mekanism_extras.output_rate": "产出倍率：x%1$s",
   "reactor.mekanism_extras.coolant_count": "冷却剂种类：%1$s",
   "reactor.mekanism_extras.stats.pcs_production": "含钋蒸汽产出：%1$s mB/t",

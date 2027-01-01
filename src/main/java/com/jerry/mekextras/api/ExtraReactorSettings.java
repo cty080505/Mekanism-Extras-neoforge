@@ -72,7 +72,7 @@ public final class ExtraReactorSettings {
      *
      * @param coolant                冷却剂流体 id
      * @param output                 消耗该冷却剂时产出的化学品 id
-     * @param consumptionMultiplier  消耗速率倍率，1.0 表示按热力学基线消耗
+     * @param consumptionMultiplier  冷却剂用量倍率，1.0 表示与水等价。数值是「传走 1 mB 水等量的热需要多少 mB 该冷却剂」
      * @param outputMultiplier       产出速率倍率，1.0 表示每消耗 1 mB 产出 1 mB
      */
     public record CoolantSpec(String coolant, String output, double consumptionMultiplier, double outputMultiplier) {
@@ -417,7 +417,7 @@ public final class ExtraReactorSettings {
      *
      * @param coolantId             冷却剂流体 id
      * @param outputId              消耗该冷却剂时产出的化学品 id
-     * @param consumptionMultiplier 消耗速率倍率，1.0 表示按热力学基线消耗
+     * @param consumptionMultiplier 冷却剂用量倍率，1.0 表示与水等价。数值是「传走 1 mB 水等量的热需要多少 mB 该冷却剂」
      * @param outputMultiplier      产出速率倍率，1.0 表示每消耗 1 mB 产出 1 mB
      * @return 注册成功返回 true
      */

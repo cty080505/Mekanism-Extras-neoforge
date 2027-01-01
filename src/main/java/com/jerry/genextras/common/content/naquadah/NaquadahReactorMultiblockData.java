@@ -432,10 +432,14 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
     /**
      * 计算这一 tick 能消耗多少冷却剂。
      * <p>
-     * 消耗倍率同时作用于传热和消耗量 —— 消耗慢就意味着带走的热量少，
-     * 这样能量守恒才能成立，倍率也才是一个真正的难度旋钮。
+     * 消耗倍率说的是：<b>传走 1 mB 水等量的热，需要多少 mB 该种冷却剂</b>。
+     * 所以它只放大消耗量，不改变冷却剂能带走多少热 —— 每 mB 该冷却剂带走的热
+     * 是水的当量热除以这个倍率。
+     * <p>
+     * 于是稳态下：带走的热只由热力学基线决定（与倍率无关），而消耗量随倍率线性变化。
+     * 调小倍率等于换一种更"高效"的冷却剂：反应堆的温度和散热量不变，用量变少。
      *
-     * @param caseWaterHeat    壳体传给冷却剂的热量（尚未乘消耗倍率）
+     * @param caseWaterHeat    壳体传给冷却剂的热量
      * @param spec             冷却剂配置；为 null 表示罐里没有已注册的冷却剂
      * @param coolantAvailable 冷却剂罐里现有的量
      * @param outputSpace      产出罐剩余空间
@@ -447,17 +451,37 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
           //The tank holds a fluid that is not registered as a coolant, so nothing is consumed
           return 0;
        }
-       double effectiveHeat = caseWaterHeat * spec.consumptionMultiplier();
-       if (effectiveHeat <= HeatAPI.EPSILON) {
+       if (caseWaterHeat <= HeatAPI.EPSILON) {
           //The case is not hotter than the environment, so there is nothing to give to the coolant
           return 0;
        }
-       int amount = (int) (HeatUtils.getSteamEnergyEfficiency() * effectiveHeat / HeatUtils.getWaterThermalEnthalpy());
+       //The baseline says how much water it would take. This coolant needs that many times over.
+       int amount = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy()
+               * spec.consumptionMultiplier());
        double outputMultiplier = spec.outputMultiplier();
        //The output tank has to fit what we produce, so the space is counted in consumption units.
        //A multiplier of zero produces nothing, so it does not limit the consumption at all.
        long capacity = outputMultiplier > 0 ? (long) Math.floor(outputSpace / outputMultiplier) : Long.MAX_VALUE;
        return (int) Math.max(0, Math.min(amount, Math.min(coolantAvailable, capacity)));
+    }
+
+    /**
+     * 消耗掉的冷却剂实际带走了多少热。
+     * <p>
+     * 一 mB 水能带走 {@code 水当量热 / 蒸汽效率} 的热，这个冷却剂是水的
+     * {@code 1 / 消耗倍率} 倍效率，所以带走的热也要除以消耗倍率。
+     * <p>
+     * 冷却剂不够用时带走的热比基线少 —— 这正是「冷却剂断料 → 反应堆过热」的机制。
+     *
+     * @param consumed            消耗量（mB）
+     * @param consumptionMultiplier 消耗倍率
+     * @return 带走的热量
+     */
+    public static double computeCoolantHeat(int consumed, double consumptionMultiplier) {
+       if (consumed <= 0 || consumptionMultiplier <= 0) {
+          return 0;
+       }
+       return consumed * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency() / consumptionMultiplier;
     }
 
     /**
@@ -492,7 +516,9 @@ public class NaquadahReactorMultiblockData extends MultiblockData {
                     if (outputAmount > 0) {
                         steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(spec.coolant(), outputAmount), Action.EXECUTE, AutomationType.INTERNAL);
                     }
-                    caseWaterHeat = coolantConsumed * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
+                   //The heat the coolant actually carried. It cannot be more than the case had to give,
+                   //and it is less when the coolant ran out before it could take all of it.
+                   caseWaterHeat = Math.min(caseWaterHeat, computeCoolantHeat(coolantConsumed, spec.consumptionMultiplier()));
                     heatCapacitor.handleHeat(-caseWaterHeat);
                 }
             }

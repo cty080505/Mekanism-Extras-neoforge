@@ -68,11 +68,25 @@ private static volatile String coolantOutput = "mekanism_extras:polonium_contain
 
 | 方案 | 结果 |
 |---|---|
-| **倍率叠加在热力学基线上** ← 选定 | 消耗 = 现有热力学值 × 消耗倍率；传热同步按消耗倍率缩放；产出 = 消耗 × 产出倍率 |
+| **消耗倍率 = 相对水的效率** ← 选定（2027-01-01 修订） | 消耗 = 热力学基线 × 消耗倍率；**带走的热 = 热力学基线（与倍率无关）**；产出 = 消耗 × 产出倍率 |
+| 消耗倍率同时缩放传热（2027-01-01 之前的方案） | 消耗 = 基线 × 倍率；带走的热 = 基线 × 倍率 → 稳态温升被牵连，倍率变成温度旋钮而不是用量旋钮 |
 | 完全独立的每 tick 速率 | 脱离热量计算，但反应堆降温不再由消耗量决定，能量平衡要另外处理 |
 | 只有产出比例可调 | 改动最小，但没法做「慢速消耗」这类玩法 |
 
-**传热同步缩放的理由**：热量守恒要求「冷却剂吸收的热量」与「它实际被汽化带走的热量」匹配。如果只缩放消耗而不缩放传热，等于凭空消失了热量。所以消耗倍率是一个**难度/效率旋钮**：倍率 < 1 时反应堆更容易过热。
+**消耗倍率的语义（2027-01-01 修订）**：数值是「**传走 1 mB 水等量的热，需要多少 mB 该种冷却剂**」。
+1.0 = 与水等价；2.0 = 每 mB 只有水一半的带热能力（用量翻倍）；0.5 = 每 mB 带热能力是水的两倍（用量减半）。
+
+因为一 mB 该冷却剂带走的热是「水的当量热 ÷ 倍率」，稳态下：
+
+```
+带走的热 = ratio × ΔT          ← 与倍率无关
+消耗量   = 0.02 × 带走的热 × 倍率  ← 随倍率线性变化
+→ ΔT = E / ratio                ← 稳态温升不受倍率影响
+```
+
+于是消耗倍率是一个**纯用量旋钮**：换一种更"高效"的冷却剂，反应堆的温度和散热量完全不变，只是用量变了。
+
+**传热与消耗不再同步缩放，但能量仍然守恒** —— 守恒体现在「冷却剂实际带走的热 = 消耗量 × 水的当量热 ÷ 倍率」，而这个值恰好等于热力学基线（或在冷却剂断料时小于基线）。倍率只决定「用多少冷却剂达到这个散热量」。
 
 **产出倍率不影响传热**，它只影响化学品的产出量。倍率 > 1 意味着凭空多产出化学品，这是留给整合包作者的平衡空间。
 
@@ -236,7 +250,30 @@ if (canGenerateSteam()) {
                 if (outputAmount > 0) {
                     steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(spec.coolant(), outputAmount), Action.EXECUTE, AutomationType.INTERNAL);
                 }
-                caseWaterHeat = amount * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency();
+                double caseWaterHeat = GeneratorsExtraConfig.extraGenerators.reactorWaterHeatingRatio.get()
+                        * (lastCaseTemperature - biomeAmbientTemp);
+        if (caseWaterHeat > HeatAPI.EPSILON) {
+            // 基线：用水的话要多少。倍率说的是「多少 mB 该冷却剂能顶这么多水」。
+            int amount = (int) (HeatUtils.getSteamEnergyEfficiency() * caseWaterHeat / HeatUtils.getWaterThermalEnthalpy()
+                    * spec.consumptionMultiplier());
+            double outMult = spec.outputMultiplier();
+            // 产出罐装不下时，按倍率反算能消耗多少，保证「消耗多少就产出多少」不被打破。
+            // 产出倍率为 0 时没有产出，不构成空间限制。
+            long capacityInConsumptionUnits = outMult > 0
+                    ? (long) Math.floor(steamTank.getNeeded() / outMult)
+                    : Long.MAX_VALUE;
+            amount = (int) Math.min(amount, Math.min(waterTank.getFluidAmount(), capacityInConsumptionUnits));
+            if (amount > 0) {
+                waterTank.shrinkStack(amount, Action.EXECUTE, AutomationType.INTERNAL);
+                long outputAmount = (long) Math.floor(amount * outMult + 1e-9);
+                if (outputAmount > 0) {
+                    steamTank.insert(ExtraReactorSettings.getCoolantOutputStack(spec.coolant(), outputAmount), Action.EXECUTE, AutomationType.INTERNAL);
+                }
+                // 实际带走的热 = 消耗量 × 水的当量热 ÷ 倍率，且不超过壳体给出的热。
+                // 冷却剂断料时带走的热更少 —— 这正是「断料 → 过热」的机制。
+                double carried = amount * HeatUtils.getWaterThermalEnthalpy() / HeatUtils.getSteamEnergyEfficiency()
+                        / spec.consumptionMultiplier();
+                caseWaterHeat = Math.min(caseWaterHeat, carried);
                 heatCapacitor.handleHeat(-caseWaterHeat);
             }
         }
@@ -246,7 +283,8 @@ if (canGenerateSteam()) {
 
 要点：
 
-- **消耗倍率同时缩放传热**，保证能量守恒
+- **消耗倍率只放大消耗量**，带走的热按「消耗量 × 水的当量热 ÷ 倍率」算 —— 稳态下等于热力学基线，与倍率无关
+- **冷却剂断料时带走的热小于基线**，反应堆升温
 - **产出罐的空间要按倍率反算可消耗量**：`amount = min(amount, floor(getNeeded() / outMult))`。
   否则罐子装不下时会多消耗冷却剂却产不出对应量的化学品
 - **产出倍率允许小于 1**（例如 0.5 表示半量产出），产出量 `floor(amount * outMult)`。
